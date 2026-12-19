@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SigmaQC — Six Sigma QC Design Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+:root{
+  --bg:#080e1a;--bg2:#0e1726;--card:#131f33;--card2:#182842;
+  --border:#1e3352;--border2:#2a4068;--text:#e8edf5;--muted:#5e7494;
+  --accent:#00e4b8;--accent2:#00c9a0;--accentDim:rgba(0,228,184,.1);
+  --green:#00e690;--yellow:#ffc233;--orange:#ff7a3d;--red:#ff4070;--blue:#3da0ff;
+  --purple:#a76bfa;
+  --r:10px;--rs:6px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+.mono{font-family:'JetBrains Mono',monospace}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* HEADER */
+header{flex-shrink:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;font-weight:800;letter-spacing:-.3px;white-space:nowrap}
+header h1 span{color:var(--accent)}
+header .badge{font-size:9px;background:var(--accentDim);color:var(--accent);padding:2px 7px;border-radius:10px;font-weight:700;white-space:nowrap}
+header .spacer{flex:1}
+
+/* TAB BAR (horizontal scroll) */
+.tab-bar{flex-shrink:0;display:flex;gap:2px;padding:6px 10px;background:var(--bg);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tab-bar::-webkit-scrollbar{display:none}
+.tab-btn{flex-shrink:0;padding:7px 14px;border-radius:var(--rs);font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .12s;border:1px solid transparent;white-space:nowrap}
+.tab-btn.active{background:var(--accentDim);color:var(--accent);border-color:rgba(0,228,184,.25)}
+.tab-btn:active{transform:scale(.96)}
+
+/* MAIN SCROLL AREA */
+.main{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}
+.page{display:none;padding:14px;animation:fadeUp .25s ease}
+.page.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* CARDS & COMPONENTS */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.card-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.card-sm{padding:10px}
+
+/* INPUT GROUPS */
+.ig{margin-bottom:10px}
+.ig label{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.ig label .val-display{color:var(--accent);font-weight:700}
+.ig input[type=number],.ig select{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rs);color:var(--text);padding:8px 10px;font-size:14px;font-family:'JetBrains Mono',monospace;width:100%;outline:none;transition:border-color .15s}
+.ig input[type=number]:focus,.ig select:focus{border-color:var(--accent)}
+.ig select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='%235e7494'%3E%3Cpath d='M5 7L0 2h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;font-family:'Plus Jakarta Sans',sans-serif}
+
+/* SLIDER */
+.slider-row{display:flex;align-items:center;gap:8px}
+.slider-row input[type=range]{flex:1;-webkit-appearance:none;height:6px;border-radius:3px;background:var(--border);outline:none}
+.slider-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 0 0 4px var(--bg),0 0 12px rgba(0,228,184,.3)}
+.slider-row .sv{min-width:52px;text-align:right;font-size:14px;font-weight:700;color:var(--accent)}
+.slider-bounds{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:2px;padding:0 2px}
+
+/* SIGMA HERO */
+.sigma-hero{text-align:center;padding:16px 10px;background:linear-gradient(180deg,rgba(0,228,184,.04),transparent);border-radius:var(--r);margin-bottom:10px;position:relative}
+.sigma-hero .sigma-val{font-size:56px;font-weight:800;line-height:1;transition:color .3s}
+.sigma-hero .sigma-label{font-size:12px;font-weight:700;margin-top:4px;text-transform:uppercase;letter-spacing:1px;transition:color .3s}
+.sigma-hero .sigma-sub{font-size:10px;color:var(--muted);margin-top:6px}
+.sigma-hero .risk-pill{display:inline-block;padding:3px 12px;border-radius:20px;font-size:11px;font-weight:700;margin-top:6px}
+.risk-critical{background:rgba(255,64,112,.15);color:var(--red)}
+.risk-high{background:rgba(255,122,61,.15);color:var(--orange)}
+.risk-moderate{background:rgba(255,194,51,.15);color:var(--yellow)}
+.risk-low{background:rgba(0,230,144,.15);color:var(--green)}
+
+/* METRIC ROWS */
+.mr{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+.mr:last-child{border:none}
+.mr .ml{font-size:11px;color:var(--muted)}
+.mr .mv{font-size:14px;font-weight:700}
+.mr .mv.mono{font-family:'JetBrains Mono',monospace}
+
+/* RECOMMENDATION BOX */
+.rec-box{border-radius:var(--rs);padding:12px;margin-top:6px;border-left:3px solid var(--accent)}
+.rec-box .rec-title{font-size:14px;font-weight:700;margin-bottom:4px}
+.rec-box .rec-rules{font-size:11px;color:var(--muted);margin-bottom:6px}
+.rec-box .rec-note{font-size:11px;color:var(--muted);line-height:1.5}
+.rec-box.warn{border-left-color:var(--orange);background:rgba(255,122,61,.05)}
+.rec-box.danger{border-left-color:var(--red);background:rgba(255,64,112,.05)}
+.rec-box.ok{border-left-color:var(--green);background:rgba(0,230,144,.05)}
+
+/* TABLES */
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:10px}
+th{background:var(--bg2);color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:7px 5px;text-align:center;position:sticky;top:0;border-bottom:2px solid var(--border);font-size:9px}
+td{padding:7px 5px;text-align:center;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:10px}
+tr:active{background:var(--card2)}
+
+/* CANVAS */
+canvas{width:100%;display:block;border-radius:var(--rs)}
+canvas.no-data{opacity:.4}
+
+/* TRAFFIC */
+.td{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.td-g{background:var(--green);box-shadow:0 0 6px var(--green)}
+.td-y{background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+.td-o{background:var(--orange);box-shadow:0 0 6px var(--orange)}
+.td-r{background:var(--red);box-shadow:0 0 6px var(--red)}
+
+.sigma-badge{display:inline-block;font-size:12px;font-weight:800;padding:3px 8px;border-radius:4px;min-width:44px;text-align:center}
+.sb-g{background:rgba(0,230,144,.12);color:var(--green)}
+.sb-a{background:rgba(0,228,184,.12);color:var(--accent)}
+.sb-y{background:rgba(255,194,51,.12);color:var(--yellow)}
+.sb-o{background:rgba(255,122,61,.12);color:var(--orange)}
+.sb-r{background:rgba(255,64,112,.12);color:var(--red)}
+
+/* NQPI BAR */
+.nqpi-track{height:10px;background:var(--bg);border-radius:5px;overflow:hidden;position:relative}
+.nqpi-fill{height:100%;border-radius:5px;transition:width .2s,background .2s}
+.nqpi-zones{position:absolute;inset:0;display:flex;pointer-events:none}
+.nqpi-zones div{border-right:1px solid var(--border)55}
+
+/* CHIPS */
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.chip{padding:5px 10px;border-radius:16px;font-size:10px;font-weight:600;background:var(--bg2);border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:all .12s;white-space:nowrap}
+.chip.active{background:var(--accentDim);border-color:var(--accent);color:var(--accent)}
+
+/* SEARCH */
+.search{position:relative;margin-bottom:10px}
+.search i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px}
+.search input{width:100%;padding:9px 10px 9px 32px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--rs);color:var(--text);font-size:13px;font-family:inherit;outline:none}
+.search input:focus{border-color:var(--accent)}
+
+/* ANALYTE LIST ITEMS */
+.ai{display:flex;align-items:center;gap:8px;padding:10px;background:var(--bg2);border-radius:var(--rs);margin-bottom:4px;cursor:pointer;transition:all .12s;border:1px solid transparent}
+.ai:active{background:var(--card2);border-color:var(--accent)}
+.ai .an{flex:1;font-size:12px;font-weight:500}
+.ai .ad{font-size:9px;color:var(--muted);margin-top:1px}
+
+/* SUB TABS */
+.stabs{display:flex;gap:2px;margin-bottom:12px;background:var(--bg2);border-radius:var(--rs);padding:2px}
+.stab{flex:1;text-align:center;padding:6px 6px;border-radius:4px;font-size:10px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .12s}
+.stab.active{background:var(--accent);color:var(--bg)}
+
+/* TOAST */
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%) translateY(-16px);background:var(--card);border:1px solid var(--border2);border-radius:var(--rs);padding:8px 18px;font-size:12px;font-weight:500;z-index:200;opacity:0;transition:all .25s;pointer-events:none;box-shadow:0 8px 32px rgba(0,0,0,.5);white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* DETAIL PANEL */
+.dp-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:149;opacity:0;pointer-events:none;transition:opacity .25s}
+.dp-overlay.open{opacity:1;pointer-events:auto}
+.dp{position:fixed;top:0;right:0;bottom:0;width:100%;max-width:380px;background:var(--bg);z-index:150;transform:translateX(100%);transition:transform .25s ease;overflow-y:auto;padding:14px}
+.dp.open{transform:translateX(0)}
+
+/* GRID */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+
+/* STAT BOX */
+.sbox{background:var(--bg2);border-radius:var(--rs);padding:10px;text-align:center}
+.sbox .sv{font-size:22px;font-weight:800;line-height:1}
+.sbox .sl{font-size:9px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:.4px}
+
+/* RUN SIZE RESULT */
+.run-result{text-align:center;padding:14px;background:var(--bg2);border-radius:var(--r)}
+.run-result .rv{font-size:44px;font-weight:800;line-height:1.1}
+.run-result .ru{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* WHAT-IF BAR */
+.wi-bar{display:flex;gap:4px;height:24px;border-radius:4px;overflow:hidden}
+.wi-bar div{display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:var(--bg);transition:flex .3s}
+
+/* HINT */
+.hint{font-size:10px;color:var(--muted);padding:8px 10px;background:var(--bg2);border-radius:var(--rs);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.hint i{color:var(--accent);font-size:12px}
+
+/* NO DATA */
+.nodata{text-align:center;padding:40px 20px;color:var(--muted);font-size:13px}
+.nodata i{font-size:32px;display:block;margin-bottom:10px;opacity:.4}
+
+@media(min-width:600px){
+  .dp{max-width:420px}
+  .page{max-width:600px;margin:0 auto}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:0s!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Sigma<span>QC</span></h1>
+  <div class="badge">CLIA 2025</div>
+  <div class="spacer"></div>
+  <div class="badge" style="background:rgba(61,160,255,.1);color:var(--blue)" id="analyteCountBadge">120 analytes</div>
+</header>
+
+<nav class="tab-bar" id="tabBar">
+  <div class="tab-btn active" data-tab="calc"><i class="fa-solid fa-calculator"></i> Calculator</div>
+  <div class="tab-btn" data-tab="charts"><i class="fa-solid fa-chart-line"></i> Charts</div>
+  <div class="tab-btn" data-tab="matrix"><i class="fa-solid fa-table-cells"></i> Matrix</div>
+  <div class="tab-btn" data-tab="database"><i class="fa-solid fa-database"></i> Database</div>
+  <div class="tab-btn" data-tab="dashboard"><i class="fa-solid fa-gauge-high"></i> Dashboard</div>
+</nav>
+
+<div class="toast" id="toast"></div>
+<div class="dp-overlay" id="dpOverlay" onclick="closeDP()"></div>
+<div class="dp" id="dpPanel"></div>
+
+<div class="main">
+<!-- ============ CALCULATOR (Main Tab) ============ -->
+<div class="page active" id="page-calc">
+  <div class="hint"><i class="fa-solid fa-lightbulb"></i> Select an analyte to load CLIA TEa, then adjust your method's CV% and Bias% to see real-time QC design.</div>
+
+  <!-- Analyte Selector -->
+  <div class="card card-sm">
+    <div class="ig" style="margin:0">
+      <label>Select Analyte</label>
+      <select id="selAnalyte">
+        <option value="">-- Choose analyte --</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- TEa Display (from CLIA, read-only) -->
+  <div class="card card-sm" id="teaCard" style="display:none">
+    <div class="mr" style="border:none;padding:0">
+      <div><div class="ml" style="margin-bottom:2px">CLIA 2025 Total Allowable Error</div></div>
+      <div class="mv mono" style="font-size:22px;color:var(--blue)" id="teaDisplay">—</div>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap" id="teaMeta"></div>
+  </div>
+
+  <!-- CV Input -->
+  <div class="card" id="cvCard" style="display:none">
+    <div class="card-title"><i class="fa-solid fa-arrows-left-right" style="color:var(--accent);margin-right:4px"></i> Method Precision (CV%)</div>
+    <div class="ig" style="margin:0">
+      <label>CV% <span class="val-display" id="cvValDisplay">—</span></label>
+      <div class="slider-row">
+        <input type="range" id="cvSlider" min="0.1" max="15" step="0.1" value="2" oninput="onCVSlider(this.value)">
+        <input type="number" id="cvInput" min="0.01" max="50" step="0.01" value="2" oninput="onCVInput(this.value)" style="width:64px;flex:none;text-align:center;padding:6px 4px">
+      </div>
+      <div class="slider-bounds"><span>0.1%</span><span>Precision limit</span><span>15%</span></div>
+    </div>
+    <div style="display:flex;gap:4px;margin-top:8px" id="cvPresets"></div>
+  </div>
+
+  <!-- Bias Input -->
+  <div class="card" id="biasCard" style="display:none">
+    <div class="card-title"><i class="fa-solid fa-bullseye" style="color:var(--orange);margin-right:4px"></i> Method Bias (%)</div>
+    <div class="ig" style="margin:0">
+      <label>Bias% <span class="val-display" id="biasValDisplay">—</span></label>
+      <div class="slider-row">
+        <input type="range" id="biasSlider" min="-10" max="10" step="0.1" value="0.5" oninput="onBiasSlider(this.value)">
+        <input type="number" id="biasInput" min="-50" max="50" step="0.01" value="0.5" oninput="onBiasInput(this.value)" style="width:64px;flex:none;text-align:center;padding:6px 4px">
+      </div>
+      <div class="slider-bounds"><span>-10%</span><span>0%</span><span>+10%</span></div>
+    </div>
+    <div style="display:flex;gap:4px;margin-top:8px" id="biasPresets"></div>
+  </div>
+
+  <!-- NODATA STATE -->
+  <div class="nodata" id="calcNoData">
+    <i class="fa-solid fa-flask-vial"></i>
+    Select an analyte above to begin QC design calculation
+  </div>
+
+  <!-- RESULTS (shown after analyte selected) -->
+  <div id="calcResults" style="display:none">
+    <!-- Sigma Hero -->
+    <div class="sigma-hero" id="sigmaHero">
+      <div class="sigma-val mono" id="sigmaVal">—</div>
+      <div class="sigma-label" id="sigmaLabel">—</div>
+      <div class="sigma-sub" id="sigmaSub">—</div>
+      <div class="risk-pill" id="riskPill">—</div>
+    </div>
+
+    <!-- Key Metrics -->
+    <div class="g3" style="margin-bottom:10px">
+      <div class="sbox"><div class="sv mono" style="color:var(--blue)" id="metTEa">—</div><div class="sl">TEa%</div></div>
+      <div class="sbox"><div class="sv mono" id="metNQPI" style="color:var(--yellow)">—</div><div class="sl">NQPI</div></div>
+      <div class="sbox"><div class="sv mono" id="metMaxSE" style="color:var(--green)">—</div><div class="sl">Max SE%</div></div>
+    </div>
+
+    <!-- NQPI Bar -->
+    <div class="card card-sm">
+      <div class="card-title">Normalized QC Performance Index</div>
+      <div class="nqpi-track">
+        <div class="nqpi-zones"><div style="flex:.33;background:rgba(0,230,144,.06)"></div><div style="flex:.17;background:rgba(255,194,51,.06)"></div><div style="flex:.17;background:rgba(255,122,61,.06)"></div><div style="flex:.33;background:rgba(255,64,112,.06)"></div></div>
+        <div class="nqpi-fill" id="nqpiFill"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:4px">
+        <span>Excellent</span><span>Good .5</span><span>Marginal .75</span><span>1.0</span><span>Unacceptable</span>
+      </div>
+    </div>
+
+    <!-- QC Recommendation -->
+    <div class="card card-sm">
+      <div class="card-title">Recommended QC Procedure</div>
+      <div class="rec-box ok" id="recBox">
+        <div class="rec-title" id="recTitle">—</div>
+        <div class="rec-rules mono" id="recRules">—</div>
+        <div class="rec-note" id="recNote">—</div>
+      </div>
+    </div>
+
+    <!-- Performance Details -->
+    <div class="card card-sm">
+      <div class="card-title">Performance Breakdown</div>
+      <div class="mr"><span class="ml">Total Allowable Error</span><span class="mv mono" id="detTEa">—</span></div>
+      <div class="mr"><span class="ml">Used by Bias</span><span class="mv mono" id="detBias">—</span></div>
+      <div class="mr"><span class="ml">Used by Precision (1.65×CV)</span><span class="mv mono" id="detPrec">—</span></div>
+      <div class="mr"><span class="ml">Remaining Margin</span><span class="mv mono" id="detRemain">—</span></div>
+      <div class="mr"><span class="ml">Critical Systematic Error (ΔSEcrit)</span><span class="mv mono" id="detCritSE">—</span></div>
+      <div class="mr"><span class="ml">QC Power at ΔSEcrit</span><span class="mv mono" id="detPower">—</span></div>
+    </div>
+
+    <!-- Error Detection Table -->
+    <div class="card card-sm">
+      <div class="card-title">Error Detection Power Comparison</div>
+      <div class="tw"><table id="powerTable"><tbody><tr><th>QC Procedure</th><th>N</th><th>Pfr</th><th>P(ed)</th><th></th></tr></tbody></table></div>
+    </div>
+
+    <!-- Run Size -->
+    <div class="card card-sm">
+      <div class="card-title">Run Size Estimation</div>
+      <div class="g2" id="runSizes"></div>
+    </div>
+
+    <!-- What-If: Bias Impact -->
+    <div class="card card-sm">
+      <div class="card-title">What-If: Sigma vs Bias (fixed CV)</div>
+      <div class="wi-bar" id="whatIfBar"></div>
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:4px">
+        <span>Bias=0%</span><span>Bias=TEa/2</span><span>Bias=TEa</span>
+      </div>
+      <canvas id="whatIfCanvas" height="100" style="margin-top:8px"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CHARTS ============ -->
+<div class="page" id="page-charts">
+  <div class="stabs" id="chartTabs">
+    <div class="stab active" data-ct="opspec">OPSpec</div>
+    <div class="stab" data-ct="power">Power Curves</div>
+    <div class="stab" data-ct="method">Method Decision</div>
+  </div>
+  <div id="chartContent">
+    <div class="nodata" id="chartNoData"><i class="fa-solid fa-chart-area"></i>Go to Calculator tab and select an analyte first</div>
+    <canvas id="opspecCanvas" style="display:none"></canvas>
+    <canvas id="powerCanvas" style="display:none"></canvas>
+    <canvas id="methodCanvas" style="display:none"></canvas>
+    <div id="chartLegend" style="font-size:10px;color:var(--muted);margin-top:8px"></div>
+  </div>
+</div>
+
+<!-- ============ MATRIX ============ -->
+<div class="page" id="page-matrix">
+  <div class="card card-sm">
+    <div class="card-title">Westgard Sigma Verification Matrix</div>
+    <p style="font-size:10px;color:var(--muted);margin-bottom:8px">Based on your current method's CV and Bias, analytes are mapped to sigma ranges.</p>
+    <div class="tw"><table id="matrixTable"></table></div>
+  </div>
+  <div class="card card-sm">
+    <div class="card-title">Run Size Calculator</div>
+    <div class="g2">
+      <div class="ig"><label>Method Sigma</label><input type="number" id="runSigma" step="any" value="4" oninput="calcRunSize()"></div>
+      <div class="ig"><label>QC Procedure</label><select id="runQC" onchange="calcRunSize()">
+        <option value="mr-2">Multi-rule/N=2</option><option value="mr-4">Multi-rule/N=4</option>
+        <option value="1-3s-2">1-3s/N=2</option><option value="1-3s-4">1-3s/N=4</option><option value="1-3s-6">1-3s/N=6</option>
+      </select></div>
+    </div>
+    <div class="ig">
+      <label>Error Rate: <span class="val-display" id="errRateVal">1/200</span></label>
+      <input type="range" id="errRate" min="100" max="1000" value="200" step="50" oninput="calcRunSize()">
+    </div>
+    <div class="ig">
+      <label>Acceptable Risk: <span class="val-display" id="accRiskVal">1/1000</span></label>
+      <input type="range" id="accRisk" min="1" max="100" value="1" step="1" oninput="calcRunSize()">
+    </div>
+    <div class="run-result" id="runResult">Select parameters above</div>
+  </div>
+  <div class="card card-sm">
+    <div class="card-title">Patient Risk Categorization Guide</div>
+    <div class="tw"><table id="riskTable"></table></div>
+  </div>
+</div>
+
+<!-- ============ DATABASE ============ -->
+<div class="page" id="page-database">
+  <div class="search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" id="dbSearch" placeholder="Search analytes..." oninput="renderDB()"></div>
+  <div class="chips" id="dbChips"></div>
+  <div id="dbList"></div>
+  <div style="text-align:center;padding:12px;color:var(--muted);font-size:10px" id="dbCount"></div>
+</div>
+
+<!-- ============ DASHBOARD ============ -->
+<div class="page" id="page-dashboard">
+  <div class="g2" style="margin-bottom:10px" id="dashStats"></div>
+  <div class="card card-sm">
+    <div class="card-title">Sigma Distribution (Using Current CV/Bias)</div>
+    <canvas id="distCanvas" height="180"></canvas>
+    <div style="text-align:center;font-size:10px;color:var(--muted);margin-top:4px" id="distNote">Select analyte in Calculator to see distribution with your method values</div>
+  </div>
+  <div class="card card-sm">
+    <div class="card-title">Department Summary</div>
+    <div id="deptSummary"></div>
+  </div>
+  <div class="card card-sm">
+    <div class="card-title">Critical Analytes Alert</div>
+    <div id="critAlerts"></div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ================================================================
+   CLIA 2025 ANALYTE DATABASE
+   [name, dept, unit, decisionLevel, TEa%, CVi%, CVg%, dbCV%, dbBias%, isCritical]
+   dbCV and dbBias are database defaults — user overrides in Calculator
+   ================================================================ */
+const DB = [
+  ["Glucose","CH","mg/dL",100,10,5.7,6.9,1.5,0.5,1],
+  ["Sodium","CH","mmol/L",140,2.86,0.7,1.0,0.8,0.2,1],
+  ["Potassium","CH","mmol/L",4.0,12.5,4.8,5.6,1.2,0.3,1],
+  ["Chloride","CH","mmol/L",105,4.76,1.2,1.5,0.9,0.3,1],
+  ["CO2 (Total)","CH","mmol/L",25,20,4.6,5.3,2.8,1.0,1],
+  ["BUN","CH","mg/dL",20,10,11.6,16.1,2.0,0.8,0],
+  ["Creatinine","CH","mg/dL",1.5,15,5.3,14.0,2.5,1.2,1],
+  ["Calcium","CH","mg/dL",9.5,10.5,1.9,2.8,1.5,0.5,1],
+  ["Total Protein","CH","g/dL",7.0,10,2.7,5.1,1.8,0.6,0],
+  ["Albumin","CH","g/dL",4.0,10,3.1,5.4,1.6,0.5,1],
+  ["Total Bilirubin","CH","mg/dL",1.2,20,22.6,28.9,4.0,2.0,1],
+  ["Direct Bilirubin","CH","mg/dL",0.6,25,26.8,32.0,5.5,2.5,0],
+  ["Alkaline Phosphatase","CH","U/L",100,30,6.4,9.3,3.5,1.5,0],
+  ["ALT (SGPT)","CH","U/L",40,30,24.3,41.0,5.0,2.0,0],
+  ["AST (SGOT)","CH","U/L",35,30,11.9,19.6,4.0,1.8,0],
+  ["LDH","CH","U/L",200,20,6.6,10.2,3.0,1.5,0],
+  ["GGT","CH","U/L",50,30,13.8,25.0,4.5,2.0,0],
+  ["Amylase","CH","U/L",80,30,9.5,15.0,3.8,1.5,0],
+  ["Lipase","CH","U/L",60,30,14.5,23.0,5.0,2.0,0],
+  ["Uric Acid","CH","mg/dL",6.0,17,8.6,10.2,2.0,1.0,0],
+  ["Phosphorus","CH","mg/dL",4.5,10.8,8.5,9.4,2.5,1.0,1],
+  ["Magnesium","CH","mg/dL",2.0,15,4.8,6.2,2.2,0.8,1],
+  ["Iron","CH","µg/dL",80,20,26.5,23.0,4.5,2.5,0],
+  ["TIBC","CH","µg/dL",320,20,7.2,8.5,2.5,1.0,0],
+  ["Ferritin","CH","ng/mL",100,30,14.8,15.0,5.0,3.0,0],
+  ["Creatine Kinase","CH","U/L",150,30,22.8,40.0,4.5,2.0,0],
+  ["Lactate","CH","mmol/L",2.5,20,18.5,15.0,3.5,1.5,1],
+  ["Osmolality","CH","mOsm/kg",290,5,1.2,1.4,0.8,0.2,1],
+  ["CRP","CH","mg/L",10,25,42.0,52.0,6.0,3.0,0],
+  ["hs-CRP","CH","mg/L",2.0,30,42.0,52.0,8.0,4.0,0],
+  ["Total Cholesterol","LI","mg/dL",200,10,6.0,15.2,2.0,1.0,0],
+  ["Triglycerides","LI","mg/dL",150,25,20.8,37.2,3.5,2.0,0],
+  ["HDL-Cholesterol","LI","mg/dL",50,30,7.1,19.7,4.0,2.5,0],
+  ["LDL-Cholesterol (Direct)","LI","mg/dL",130,30,7.8,25.0,4.5,3.0,0],
+  ["Troponin I","LI","ng/mL",0.1,30,17.0,40.0,6.0,3.0,1],
+  ["Troponin T","LI","ng/mL",0.05,30,18.0,42.0,6.5,3.5,1],
+  ["BNP","LI","pg/mL",100,30,30.0,35.0,8.0,4.0,1],
+  ["NT-proBNP","LI","pg/mL",400,30,25.0,30.0,7.0,3.5,1],
+  ["CK-MB","LI","ng/mL",15,30,18.5,22.0,5.5,2.5,1],
+  ["Myoglobin","LI","ng/mL",80,30,16.0,28.0,5.0,2.5,0],
+  ["Lp(a)","LI","nmol/L",75,30,8.5,60.0,8.0,4.0,0],
+  ["Apo A-I","LI","mg/dL",140,30,5.5,10.5,3.5,2.0,0],
+  ["Apo B","LI","mg/dL",100,30,6.9,15.0,3.8,2.0,0],
+  ["TSH","TH","mIU/L",3.0,30,19.7,27.2,4.5,2.5,1],
+  ["Free T4","TH","ng/dL",1.2,20,5.8,10.5,4.0,2.0,1],
+  ["Free T3","TH","pg/mL",3.5,20,6.5,11.0,5.0,2.5,0],
+  ["Total T4","TH","µg/dL",8.0,20,6.2,10.5,3.5,1.5,0],
+  ["Total T3","TH","ng/dL",130,20,7.8,12.5,4.5,2.0,0],
+  ["Thyroglobulin","TH","ng/mL",10,30,14.0,25.0,7.0,4.0,1],
+  ["TPO Antibodies","TH","IU/mL",50,30,8.0,15.0,6.0,3.5,0],
+  ["Cortisol","HO","µg/dL",15,25,19.8,31.0,6.0,3.0,1],
+  ["Insulin","HO","µIU/mL",15,30,21.0,25.0,6.5,3.5,0],
+  ["C-Peptide","HO","ng/mL",2.5,30,9.7,16.0,7.0,4.0,0],
+  ["Progesterone","HO","ng/mL",10,30,18.5,30.0,8.0,4.5,0],
+  ["Estradiol","HO","pg/mL",60,30,12.5,20.0,7.5,4.0,0],
+  ["Testosterone","HO","ng/dL",500,30,8.8,21.0,5.5,3.0,0],
+  ["FSH","HO","mIU/mL",10,30,11.5,18.0,5.0,2.5,0],
+  ["LH","HO","mIU/mL",8,30,13.0,20.0,5.5,2.5,0],
+  ["Prolactin","HO","ng/mL",15,30,10.8,25.0,5.0,3.0,0],
+  ["Growth Hormone","HO","ng/mL",3,30,20.0,40.0,8.5,5.0,0],
+  ["ACTH","HO","pg/mL",40,30,18.0,25.0,9.0,5.0,1],
+  ["Aldosterone","HO","ng/dL",15,30,16.5,24.0,7.5,4.0,0],
+  ["Renin","HO","ng/mL/hr",2.0,30,22.0,35.0,10.0,6.0,0],
+  ["DHEA-S","HO","µg/dL",200,30,12.5,18.0,6.0,3.5,0],
+  ["17-OH Progesterone","HO","ng/mL",1.5,30,15.0,22.0,8.0,4.5,0],
+  ["PTH","HO","pg/mL",50,30,15.5,25.0,7.5,4.0,1],
+  ["Vitamin D (25-OH)","HO","ng/mL",30,25,10.5,15.0,8.0,5.0,0],
+  ["Vitamin B12","HO","pg/mL",400,30,15.0,25.0,7.0,4.0,0],
+  ["Folate","HO","ng/mL",10,30,12.0,22.0,6.5,3.5,0],
+  ["AFP","TM","ng/mL",10,30,14.0,22.0,6.5,3.5,1],
+  ["CEA","TM","ng/mL",5,30,14.5,25.0,6.0,3.0,1],
+  ["CA 125","TM","U/mL",35,30,14.5,25.0,7.0,4.0,1],
+  ["CA 15-3","TM","U/mL",30,30,10.5,20.0,7.5,4.5,0],
+  ["CA 19-9","TM","U/mL",37,30,16.5,28.0,7.0,4.0,0],
+  ["PSA","TM","ng/mL",4,30,18.5,35.0,6.0,3.0,1],
+  ["Free PSA","TM","ng/mL",1,30,20.0,38.0,8.0,4.5,0],
+  ["Beta HCG","TM","mIU/mL",1000,30,14.0,22.0,5.5,3.0,1],
+  ["NSE","TM","ng/mL",15,30,11.5,18.0,8.0,5.0,0],
+  ["CYFRA 21-1","TM","ng/mL",3.5,30,12.0,20.0,8.5,5.0,0],
+  ["WBC","HE","x10³/µL",7.0,15,10.9,17.0,3.0,1.5,1],
+  ["RBC","HE","x10⁶/µL",4.5,6,3.1,4.8,1.5,0.8,1],
+  ["Hemoglobin","HE","g/dL",14,7,3.3,3.6,1.2,0.5,1],
+  ["Hematocrit","HE","%",42,6,2.1,3.2,1.0,0.5,1],
+  ["MCV","HE","fL",90,7,1.8,2.8,0.8,0.3,0],
+  ["MCH","HE","pg",30,7,2.0,3.0,0.8,0.4,0],
+  ["MCHC","HE","g/dL",34,7,1.4,2.0,0.6,0.3,0],
+  ["Platelet Count","HE","x10³/µL",250,25,9.1,18.0,3.5,2.0,1],
+  ["RDW","HE","%",13,20,2.5,3.5,1.5,0.8,0],
+  ["MPV","HE","fL",8.5,25,4.8,7.5,3.0,1.5,0],
+  ["Reticulocyte Count","HE","%",1.5,25,16.0,25.0,6.0,3.0,0],
+  ["ESR","HE","mm/hr",20,30,15.0,25.0,8.0,4.0,0],
+  ["PT/INR","CO","sec",12,15,4.0,6.5,2.0,1.0,1],
+  ["APTT","CO","sec",30,15,4.8,7.5,2.5,1.2,1],
+  ["Fibrinogen","CO","mg/dL",300,20,10.7,15.8,4.0,2.0,1],
+  ["D-Dimer","CO","ng/mL FEU",500,30,20.0,30.0,8.0,5.0,1],
+  ["Antithrombin III","CO","%",95,30,5.5,10.0,5.0,2.5,0],
+  ["Protein C","CO","%",100,30,7.0,12.0,5.5,3.0,0],
+  ["Protein S","CO","%",100,30,6.5,11.0,5.0,3.0,0],
+  ["Digoxin","DR","ng/mL",1.2,16.7,8.5,15.0,5.0,3.0,1],
+  ["Lithium","DR","mmol/L",1.0,20,8.0,12.0,3.5,1.5,1],
+  ["Phenytoin","DR","µg/mL",15,25,10.5,15.0,4.0,2.5,1],
+  ["Valproic Acid","DR","µg/mL",70,25,10.0,18.0,3.5,2.0,1],
+  ["Carbamazepine","DR","µg/mL",8,25,12.0,18.0,4.0,2.0,1],
+  ["Theophylline","DR","µg/mL",12,25,10.5,16.0,3.8,2.0,1],
+  ["Gentamicin","DR","µg/mL",6,25,8.5,12.0,4.5,2.5,1],
+  ["Vancomycin","DR","µg/mL",15,25,12.0,18.0,5.0,3.0,1],
+  ["Tobramycin","DR","µg/mL",6,25,8.5,12.0,4.5,2.5,1],
+  ["Amikacin","DR","µg/mL",20,25,9.0,13.0,4.5,2.5,1],
+  ["Cyclosporine","DR","ng/mL",200,20,8.5,15.0,5.5,3.5,1],
+  ["Tacrolimus","DR","ng/mL",8,20,10.0,18.0,6.0,4.0,1],
+  ["Methotrexate","DR","µmol/L",0.5,25,15.0,25.0,7.0,4.0,1],
+  ["Phenobarbital","DR","µg/mL",20,25,8.0,15.0,3.5,2.0,1],
+  ["Levetiracetam","DR","µg/mL",20,25,12.0,20.0,5.0,3.0,1],
+  ["Blood Alcohol","TO","mg/dL",80,25,8.5,12.0,3.0,1.5,1],
+  ["Salicylate","TO","mg/dL",200,25,8.0,15.0,3.5,2.0,1],
+  ["Acetaminophen","TO","µg/mL",100,25,10.0,18.0,3.5,2.0,1],
+  ["Carboxyhemoglobin","TO","%",5,25,6.0,10.0,5.0,2.5,1],
+  ["Lead","TO","µg/dL",20,20,14.5,20.0,5.0,3.0,1],
+  ["Urine Protein","UR","mg/dL",50,30,20.0,35.0,6.0,3.0,0],
+  ["Urine Creatinine","UR","mg/dL",100,30,14.0,22.0,4.0,2.0,0],
+  ["Urine ACR","UR","mg/g",30,30,22.0,38.0,8.0,4.5,1],
+  ["Urine Microalbumin","UR","mg/L",20,30,25.0,40.0,9.0,5.0,0],
+  ["pH","AB","",7.4,0.54,2.5,2.8,0.05,0.02,1],
+  ["pCO2","AB","mmHg",40,8,4.8,5.5,2.0,1.0,1],
+  ["pO2","AB","mmHg",80,5,5.0,6.0,2.5,1.5,1],
+  ["Bicarbonate","AB","mmol/L",24,8.3,4.5,5.0,2.0,0.8,1],
+  ["Base Excess","AB","mmol/L",0,15,8.0,10.0,3.5,1.5,1],
+  ["HbA1c","SC","%",7.0,6.3,1.9,3.6,1.5,0.5,1],
+  ["eGFR","SC","mL/min",90,15,5.5,12.0,3.5,2.0,1],
+  ["Cystatin C","SC","mg/L",1.0,20,4.8,8.0,3.5,2.0,0],
+  ["Homocysteine","SC","µmol/L",12,25,7.7,15.0,5.0,3.0,0],
+  ["Ammonia","SC","µmol/L",40,25,15.0,22.0,8.0,5.0,1],
+  ["Haptoglobin","SC","mg/dL",100,30,15.0,25.0,6.0,3.5,0],
+  ["Transferrin","SC","mg/dL",250,15,3.0,5.0,3.0,1.5,0],
+  ["Ceruloplasmin","SC","mg/dL",30,25,5.5,8.0,5.0,3.0,0],
+  ["Alpha-1 Antitrypsin","SC","mg/dL",150,20,8.0,12.0,5.5,3.0,0]
+];
+
+const DEPTS = {CH:"General Chemistry",LI:"Lipids & Cardiac",TH:"Thyroid",HO:"Hormones",TM:"Tumor Markers",HE:"Hematology",CO:"Coagulation",DR:"Therapeutic Drugs",TO:"Toxicology",UR:"Urinalysis",AB:"Blood Gas",SC:"Special Chemistry"};
+const DEPT_ORDER = ["CH","LI","TH","HO","TM","HE","CO","DR","TO","UR","AB","SC"];
+
+const QC_RULES = [
+  {id:"1-2s-2",name:"1-2s / N=2",n:2,k:2.0,pfr:9.0,rules:["1-2s"],color:"#ff4070"},
+  {id:"1-2.5s-2",name:"1-2.5s / N=2",n:2,k:2.3,pfr:4.6,rules:["1-2.5s"],color:"#ff7a3d"},
+  {id:"1-3s-2",name:"1-3s / N=2",n:2,k:3.0,pfr:0.9,rules:["1-3s"],color:"#ffc233"},
+  {id:"1-3s-4",name:"1-3s / N=4",n:4,k:2.7,pfr:1.8,rules:["1-3s"],color:"#00e4b8"},
+  {id:"1-3s-6",name:"1-3s / N=6",n:6,k:2.5,pfr:2.7,rules:["1-3s"],color:"#3da0ff"},
+  {id:"mr-2",name:"Multi-rule / N=2",n:2,k:2.4,pfr:2.0,rules:["1-3s","2-2s","R-4s","4-1s"],color:"#00e690"},
+  {id:"mr-4",name:"Multi-rule / N=4",n:4,k:2.0,pfr:3.0,rules:["1-3s","2-2s","R-4s","4-1s"],color:"#a76bfa"},
+  {id:"mr-4-8x",name:"Multi+8x / N=4",n:4,k:1.8,pfr:3.5,rules:["1-3s","2-2s","R-4s","4-1s","8x"],color:"#ec4899"},
+  {id:"mr-6-12x",name:"Multi+12x / N=6",n:6,k:1.5,pfr:4.0,rules:["1-3s","2-2s","R-4s","4-1s","8x","12x"],color:"#f97316"}
+];
+
+/* ============ STATE ============ */
+const S = {
+  tab:'calc', chartType:'opspec', dbDept:'all', dbIdx:-1,
+  cv:2, bias:0.5, tea:0
+};
+
+/* ============ MATH ============ */
+function nCDF(x){
+  const a1=.254829592,a2=-.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=.3275911;
+  const s=x<0?-1:1,x2=Math.abs(x)/Math.SQRT2,t=1/(1+p*x2);
+  return .5*(1+s*(1-(((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x2*x2)));
+}
+function sigma(tea,bias,cv){ return (tea-Math.abs(bias))/Math.max(.001,cv); }
+function nqpi(tea,bias,cv){ return (cv+Math.abs(bias))/Math.max(.001,tea); }
+function maxSE(tea,bias,cv){ return tea-Math.abs(bias)-1.65*cv; }
+function sColor(s){ return s>=6?'var(--green)':s>=5?'var(--accent)':s>=4?'var(--yellow)':s>=3?'var(--orange)':'var(--red)'; }
+function sClass(s){ return s>=6?'sb-g':s>=5?'sb-a':s>=4?'sb-y':s>=3?'sb-o':'sb-r'; }
+function sLabel(s){ return s>=6?'World Class':s>=5?'Excellent':s>=4?'Good':s>=3?'Marginal':'Unacceptable'; }
+function tClass(s){ return s>=6?'td-g':s>=5?'td-y':s>=4?'td-y':s>=3?'td-o':'td-r'; }
+
+function riskCat(crit,s){
+  if(crit&&s<4) return {l:'Critical',c:'risk-critical',d:'Immediate action. Patient harm likely for this critical analyte.'};
+  if(crit&&s<5) return {l:'High',c:'risk-high',d:'High risk for critical analyte. Strengthen QC immediately.'};
+  if(s<3) return {l:'Critical',c:'risk-critical',d:'Unacceptable performance. Method redesign mandatory.'};
+  if(s<4) return {l:'High',c:'risk-high',d:'Marginal performance. Enhanced QC required.'};
+  if(s<5) return {l:'Moderate',c:'risk-moderate',d:'Acceptable with standard QC. Monitor closely.'};
+  return {l:'Low',c:'risk-low',d:'Excellent performance. Standard QC sufficient.'};
+}
+
+function recQC(s){
+  if(s>=6) return {r:QC_RULES[2],n:"1-3s/N=2 is sufficient. World-class performance allows reduced QC frequency."};
+  if(s>=5) return {r:QC_RULES[2],n:"1-3s/N=2 adequate. Consider N=1 with validation."};
+  if(s>=4) return {r:QC_RULES[5],n:"Multi-rule/N=2 recommended. Good balance of detection and cost."};
+  if(s>=3) return {r:QC_RULES[6],n:"Multi-rule/N=4 required. Active method improvement plan needed."};
+  return {r:QC_RULES[8],n:"Maximum QC insufficient. Method redesign is mandatory. Stop patient reporting."};
+}
+
+/* Power Functions */
+function p1ks(dse,k,n){ const p=1-(nCDF(k-dse)-nCDF(-k-dse)); return Math.min(1,1-Math.pow(Math.max(0,1-p),n)); }
+function p2_2s(dse){ const ph=1-nCDF(2-dse),pl=nCDF(-2-dse); return Math.min(1,Math.pow(ph,2)+Math.pow(pl,2)); }
+function pR4s(dse){ const p=1-nCDF(2-dse/2)+nCDF(-2-dse/2); return Math.min(1,2*Math.pow(Math.max(0,p),2)); }
+function p4_1s(dse,n){ if(n<4)return 0; const ph=1-nCDF(1-dse),pl=nCDF(-1-dse),r=Math.max(1,n-3); return Math.min(1,r*(Math.pow(ph,4)+Math.pow(pl,4))); }
+function p8x(dse,n){ if(n<8)return 0; const ph=1-nCDF(-dse),pl=nCDF(-dse),r=Math.max(1,n-7); return Math.min(1,r*(Math.pow(ph,8)+Math.pow(pl,8))); }
+function p12x(dse,n){ if(n<12)return 0; const ph=1-nCDF(-dse),pl=nCDF(-dse),r=Math.max(1,n-11); return Math.min(1,r*(Math.pow(ph,12)+Math.pow(pl,12))); }
+
+function getPower(rule,dse){
+  if(rule.rules.length>1){
+    let pn=1;
+    for(const r of rule.rules){
+      let p=0;
+      if(r==='1-2s')p=p1ks(dse,2,rule.n);else if(r==='1-2.5s')p=p1ks(dse,2.5,rule.n);
+      else if(r==='1-3s')p=p1ks(dse,3,rule.n);else if(r==='2-2s')p=p2_2s(dse);
+      else if(r==='R-4s')p=pR4s(dse);else if(r==='4-1s')p=p4_1s(dse,rule.n);
+      else if(r==='8x')p=p8x(dse,rule.n);else if(r==='12x')p=p12x(dse,rule.n);
+      pn*=(1-Math.min(1,p));
+    }
+    return 1-pn;
+  }
+  const r=rule.rules[0];
+  if(r==='1-2s')return p1ks(dse,2,rule.n);if(r==='1-2.5s')return p1ks(dse,2.5,rule.n);
+  if(r==='1-3s')return p1ks(dse,3,rule.n);return 0;
+}
+
+function calcRS(sig,rid,er,ar){
+  const rule=QC_RULES.find(r=>r.id===rid)||QC_RULES[5];
+  const dse=Math.max(0,sig-1.65),pe=getPower(rule,dse);
+  if(pe>=.9999)return 9999;
+  return Math.min(9999,Math.max(1,Math.round((ar/er)/Math.max(.0001,1-pe))));
+}
+
+/* ============ TOAST ============ */
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+
+/* ============ TABS ============ */
+document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>{
+  S.tab=b.dataset.tab;
+  document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+S.tab).classList.add('active');
+  if(S.tab==='charts') drawCharts();
+  if(S.tab==='matrix') { renderMatrix(); calcRunSize(); renderRiskTable(); }
+  if(S.tab==='database') renderDB();
+  if(S.tab==='dashboard') renderDash();
+}));
+
+document.querySelectorAll('#chartTabs .stab').forEach(t=>t.addEventListener('click',()=>{
+  S.chartType=t.dataset.ct;
+  document.querySelectorAll('#chartTabs .stab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  drawCharts();
+}));
+
+/* ============ CANVAS HELPER ============ */
+function prepCanvas(c,asp){
+  const dpr=window.devicePixelRatio||1,w=c.parentElement.clientWidth-2,h=Math.round(w*asp);
+  c.style.width=w+'px';c.style.height=h+'px';c.width=w*dpr;c.height=h*dpr;
+  const ctx=c.getContext('2d');ctx.scale(dpr,dpr);return{ctx,w,h};
+}
+
+/* ============ CALCULATOR: REAL-TIME ENGINE ============ */
+function populateSelect(){
+  const sel=document.getElementById('selAnalyte');
+  let o='<option value="">-- Choose analyte --</option>';
+  DEPT_ORDER.forEach(d=>{
+    o+=`<optgroup label="${DEPTS[d]}">`;
+    DB.filter(a=>a[1]===d).forEach((a,i)=>{o+=`<option value="${i}">${a[0]}</option>`;});
+    o+='</optgroup>';
+  });
+  sel.innerHTML=o;
+  sel.addEventListener('change', onAnalyteSelect);
+}
+
+function onAnalyteSelect(){
+  const idx=parseInt(document.getElementById('selAnalyte').value);
+  if(isNaN(idx)){hideCalc();return;}
+  S.dbIdx=idx;
+  const a=DB[idx];
+  S.tea=a[4];
+  // Set slider/input to database defaults
+  setCV(a[7]); setBias(a[8]);
+  // Show cards
+  document.getElementById('teaCard').style.display='block';
+  document.getElementById('cvCard').style.display='block';
+  document.getElementById('biasCard').style.display='block';
+  document.getElementById('calcNoData').style.display='none';
+  document.getElementById('calcResults').style.display='block';
+  // TEA display
+  document.getElementById('teaDisplay').textContent=S.tea+'%';
+  document.getElementById('teaMeta').innerHTML=`
+    <span style="font-size:10px;color:var(--muted);background:var(--bg);padding:2px 8px;border-radius:10px">${DEPTS[a[1]]}</span>
+    <span style="font-size:10px;color:var(--muted);background:var(--bg);padding:2px 8px;border-radius:10px">${a[2]?a[3]+' '+a[2]:'—'}</span>
+    ${a[9]?'<span style="font-size:10px;color:var(--red);background:rgba(255,64,112,.1);padding:2px 8px;border-radius:10px;font-weight:700">Critical</span>':''}
+  `;
+  // CV/Bias presets
+  const cvPresets=[{l:'DB Default',v:a[7]},{l:'0.5×',v:Math.max(.1,a[7]*.5).toFixed(1)},{l:'1.5×',v:(a[7]*1.5).toFixed(1)},{l:'2×',v:(a[7]*2).toFixed(1)}];
+  document.getElementById('cvPresets').innerHTML=cvPresets.map(p=>`<div class="chip" onclick="setCV(${p.v})">${p.l}: ${p.v}%</div>`).join('');
+  const bPresets=[{l:'DB Default',v:a[8]},{l:'Zero',v:0},{l:'TEa/4',v:(S.tea/4).toFixed(1)},{l:'TEa/2',v:(S.tea/2).toFixed(1)}];
+  document.getElementById('biasPresets').innerHTML=bPresets.map(p=>`<div class="chip" onclick="setBias(${p.v})">${p.l}: ${p.v}%</div>`).join('');
+  // Update slider ranges based on TEa
+  document.getElementById('cvSlider').max=Math.min(50,Math.max(5,S.tea*2));
+  document.getElementById('biasSlider').min=Math.min(-10,-S.tea);
+  document.getElementById('biasSlider').max=Math.min(50,S.tea);
+  updateCalc();
+}
+
+function hideCalc(){
+  document.getElementById('teaCard').style.display='none';
+  document.getElementById('cvCard').style.display='none';
+  document.getElementById('biasCard').style.display='none';
+  document.getElementById('calcNoData').style.display='block';
+  document.getElementById('calcResults').style.display='none';
+}
+
+function setCV(v){ v=parseFloat(v)||0; S.cv=v;
+  document.getElementById('cvSlider').value=Math.min(v,parseFloat(document.getElementById('cvSlider').max));
+  document.getElementById('cvInput').value=v;
+  document.getElementById('cvValDisplay').textContent=v.toFixed(2)+'%';
+  updateCalc();
+}
+function setBias(v){ v=parseFloat(v)||0; S.bias=v;
+  document.getElementById('biasSlider').value=Math.max(parseFloat(document.getElementById('biasSlider').min),Math.min(v,parseFloat(document.getElementById('biasSlider').max)));
+  document.getElementById('biasInput').value=v;
+  document.getElementById('biasValDisplay').textContent=(v>=0?'+':'')+v.toFixed(2)+'%';
+  updateCalc();
+}
+
+function onCVSlider(v){ setCV(v); }
+function onCVInput(v){ if(v===''||isNaN(parseFloat(v)))return; setCV(parseFloat(v)); }
+function onBiasSlider(v){ setBias(v); }
+function onBiasInput(v){ if(v===''||isNaN(parseFloat(v)))return; setBias(parseFloat(v)); }
+
+/* MAIN UPDATE — called every time CV or Bias changes */
+let updateTimer=null;
+function updateCalc(){
+  clearTimeout(updateTimer);
+  updateTimer=setTimeout(_doUpdate,16);
+}
+
+function _doUpdate(){
+  if(S.dbIdx<0) return;
+  const a=DB[S.dbIdx], tea=S.tea, cv=S.cv, bias=S.bias;
+  const sig=sigma(tea,bias,cv), nq=nqpi(tea,bias,cv), mse=maxSE(tea,bias,cv);
+  const dseCrit=Math.max(0,sig-1.65);
+  const risk=riskCat(a[9],sig), rec=recQC(sig);
+  const pEd=getPower(rec.r,dseCrit);
+
+  // Sigma hero
+  document.getElementById('sigmaVal').textContent=sig.toFixed(2)+'σ';
+  document.getElementById('sigmaVal').style.color=sColor(sig);
+  document.getElementById('sigmaLabel').textContent=sLabel(sig);
+  document.getElementById('sigmaLabel').style.color=sColor(sig);
+  document.getElementById('sigmaSub').textContent=`TEa=${tea}%  CV=${cv.toFixed(2)}%  Bias=${(bias>=0?'+':'')}${bias.toFixed(2)}%`;
+  const rp=document.getElementById('riskPill');
+  rp.className='risk-pill '+risk.c; rp.textContent=risk.l+' Patient Risk';
+
+  // Metrics
+  document.getElementById('metTEa').textContent=tea+'%';
+  document.getElementById('metNQPI').textContent=nq.toFixed(3);
+  document.getElementById('metNQPI').style.color=nq<.5?'var(--green)':nq<.75?'var(--yellow)':nq<1?'var(--orange)':'var(--red)';
+  document.getElementById('metMaxSE').textContent=mse.toFixed(2)+'%';
+  document.getElementById('metMaxSE').style.color=mse>0?'var(--green)':'var(--red)';
+
+  // NQPI bar
+  const nqFill=document.getElementById('nqpiFill');
+  const nqW=Math.min(100,nq*100/1.5*100/100);
+  nqFill.style.width=nqW+'%';
+  nqFill.style.background=nq<.5?'var(--green)':nq<.75?'var(--yellow)':nq<1?'var(--orange)':'var(--red)';
+
+  // Recommendation
+  const rb=document.getElementById('recBox');
+  rb.className='rec-box '+(sig>=4?'ok':sig>=3?'warn':'danger');
+  rb.style.borderLeftColor=rec.r.color;
+  document.getElementById('recTitle').textContent=rec.r.name;
+  document.getElementById('recTitle').style.color=rec.r.color;
+  document.getElementById('recRules').textContent=`Rules: ${rec.r.rules.join(', ')}  ·  N=${rec.r.n}  ·  Pfr=${rec.r.pfr}%`;
+  document.getElementById('recNote').textContent=rec.n;
+
+  // Details
+  document.getElementById('detTEa').textContent=tea.toFixed(2)+'%';
+  document.getElementById('detBias').textContent=Math.abs(bias).toFixed(2)+'%';
+  document.getElementById('detPrec').textContent=(1.65*cv).toFixed(2)+'%';
+  const rem=mse;
+  document.getElementById('detRemain').textContent=rem.toFixed(2)+'%';
+  document.getElementById('detRemain').style.color=rem>0?'var(--green)':'var(--red)';
+  document.getElementById('detCritSE').textContent=dseCrit.toFixed(2)+'σ';
+  document.getElementById('detPower').textContent=(pEd*100).toFixed(1)+'%';
+  document.getElementById('detPower').style.color=pEd>.9?'var(--green)':pEd>.5?'var(--yellow)':'var(--red)';
+
+  // Power table
+  let pt='<tr><th>QC Procedure</th><th>N</th><th>Pfr</th><th>P(ed)</th><th></th></tr>';
+  QC_RULES.forEach(rule=>{
+    const p=getPower(rule,dseCrit);
+    const ok=p>.9;
+    pt+=`<tr><td style="text-align:left;font-family:'Plus Jakarta Sans';font-weight:600;font-size:10px;color:${rule.color}">${rule.name}</td>
+      <td>${rule.n}</td><td>${rule.pfr}%</td>
+      <td style="color:${ok?'var(--green)':'var(--red)'}">${(p*100).toFixed(1)}%</td>
+      <td><span class="td ${ok?'td-g':'td-r'}"></span></td></tr>`;
+  });
+  document.getElementById('powerTable').innerHTML=pt;
+
+  // Run sizes
+  let rs='';
+  [{l:'Risk ≤ 1/1000',v:1/1000},{l:'Risk ≤ 1/500',v:1/500},{l:'Risk ≤ 1/100',v:1/100}].forEach(r=>{
+    const n=calcRS(sig,rec.r.id,1/200,r.v);
+    const c=n>=50?'var(--green)':n>=10?'var(--yellow)':n>=9999?'var(--green)':'var(--red)';
+    rs+=`<div class="sbox"><div class="sv mono" style="color:${c};font-size:20px">${n>=9999?'∞':n}</div><div class="sl">${r.l}<br>${n>=9999?'Unlimited':n+' samples'}</div></div>`;
+  });
+  document.getElementById('runSizes').innerHTML=rs;
+
+  // What-if chart
+  drawWhatIf(tea,cv);
+}
+
+function drawWhatIf(tea,cv){
+  const c=document.getElementById('whatIfCanvas');
+  const{ctx,w,h}=prepCanvas(c,.35);
+  ctx.clearRect(0,0,w,h);
+  const pad={t:8,r:8,b:18,l:32},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+  const maxBias=tea;
+  // Grid
+  ctx.strokeStyle='#1e3352';ctx.lineWidth=.5;
+  for(let i=0;i<=4;i++){
+    const y=pad.t+ph*(1-i/4),x=pad.l+pw*i/4;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+pw,y);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);ctx.stroke();
+    ctx.fillStyle='#5e7494';ctx.font='9px "JetBrains Mono"';ctx.textAlign='right';
+    ctx.fillText(Math.round(10*i/4)+'σ',pad.l-4,y+3);
+    ctx.textAlign='center';
+    ctx.fillText((maxBias*i/4).toFixed(1)+'%',x,pad.t+ph+12);
+  }
+  // Sigma curve
+  ctx.beginPath();
+  for(let i=0;i<=100;i++){
+    const b=(i/100)*maxBias;
+    const s=sigma(tea,b,cv);
+    const x=pad.l+(b/maxBias)*pw;
+    const y=pad.t+ph-Math.min(1,Math.max(0,s/10))*ph;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle='var(--accent)';ctx.lineWidth=2;ctx.stroke();
+  // Threshold lines
+  [3,4,5,6].forEach(v=>{
+    const y=pad.t+ph-Math.min(1,v/10)*ph;
+    ctx.strokeStyle=v>=4?'rgba(0,230,144,.2)':'rgba(255,64,112,.2)';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+pw,y);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#5e7494';ctx.font='8px "JetBrains Mono"';ctx.textAlign='left';
+    ctx.fillText(v+'σ',pad.l+pw+2,y+3);
+  });
+  // Current point
+  const cx=pad.l+(Math.abs(S.bias)/maxBias)*pw;
+  const cs=sigma(tea,S.bias,cv);
+  const cy=pad.t+ph-Math.min(1,Math.max(0,cs/10))*ph;
+  ctx.beginPath();ctx.arc(cx,cy,5,0,Math.PI*2);ctx.fillStyle=sColor(cs);ctx.fill();
+  ctx.strokeStyle='#e8edf5';ctx.lineWidth=1.5;ctx.stroke();
+
+  // What-if bar
+  const biases=[0, tea/6, tea/3, tea/2, tea*2/3];
+  const sigs=biases.map(b=>sigma(tea,b,cv));
+  const maxS=Math.max(...sigs,1);
+  document.getElementById('whatIfBar').innerHTML=sigs.map((s,i)=>{
+    const c=s>=6?'var(--green)':s>=5?'var(--accent)':s>=4?'var(--yellow)':s>=3?'var(--orange)':'var(--red)';
+    return `<div style="flex:${Math.max(1,s/maxS*10)};background:${c}">${s.toFixed(1)}σ</div>`;
+  }).join('');
+}
+
+/* ============ CHARTS ============ */
+function drawCharts(){
+  if(S.dbIdx<0){
+    document.getElementById('chartNoData').style.display='block';
+    ['opspecCanvas','powerCanvas','methodCanvas'].forEach(id=>document.getElementById(id).style.display='none');
+    document.getElementById('chartLegend').innerHTML='';
+    return;
+  }
+  document.getElementById('chartNoData').style.display='none';
+  const a=DB[S.dbIdx], tea=S.tea, cv=S.cv, bias=S.bias;
+  ['opspecCanvas','powerCanvas','methodCanvas'].forEach(id=>document.getElementById(id).style.display='none');
+  if(S.chartType==='opspec') drawOPSpec(a,tea,cv,bias);
+  else if(S.chartType==='power') drawPower(a,tea,cv,bias);
+  else drawMethodDecision(a,tea,cv,bias);
+}
+
+function drawOPSpec(a,tea,cv,bias){
+  const c=document.getElementById('opspecCanvas');c.style.display='block';
+  const{ctx,w,h}=prepCanvas(c,.85);
+  const pad={t:30,r:16,b:44,l:50},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+  const mx=tea*1.15;
+  ctx.clearRect(0,0,w,h);
+
+  // Grid
+  ctx.strokeStyle='#1e3352';ctx.lineWidth=.5;
+  for(let i=0;i<=5;i++){
+    const v=mx*i/5,x=pad.l+v/mx*pw,y=pad.t+ph-v/mx*ph;
+    ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+pw,y);ctx.stroke();
+    ctx.fillStyle='#5e7494';ctx.font='9px "JetBrains Mono"';ctx.textAlign='center';
+    ctx.fillText(v.toFixed(1),x,pad.t+ph+14);ctx.textAlign='right';
+    ctx.fillText(v.toFixed(1),pad.l-6,y+3);
+  }
+  ctx.fillStyle='#5e7494';ctx.font='10px "Plus Jakarta Sans"';ctx.textAlign='center';
+  ctx.fillText('Bias (%)',pad.l+pw/2,h-2);
+  ctx.save();ctx.translate(12,pad.t+ph/2);ctx.rotate(-Math.PI/2);ctx.fillText('CV (%)',0,0);ctx.restore();
+
+  // QC lines
+  QC_RULES.filter(r=>r.k<=mx).forEach(rule=>{
+    const cvAt0=Math.min(mx,tea/rule.k),biasAt0=Math.min(mx,tea);
+    ctx.beginPath();ctx.moveTo(pad.l,pad.t+ph-cvAt0/mx*ph);
+    ctx.lineTo(pad.l+biasAt0/mx*pw,pad.t+ph);
+    ctx.strokeStyle=rule.color+'77';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+    const lx=pad.l+Math.min(biasAt0*.55,mx*.55)/mx*pw;
+    const ly=pad.t+ph-Math.min(cvAt0*.55,mx*.55)/mx*ph-6;
+    ctx.fillStyle=rule.color;ctx.font='600 8px "Plus Jakarta Sans"';ctx.textAlign='left';
+    ctx.fillText(rule.name,lx+2,ly);
+  });
+
+  // Operating point
+  const sig=sigma(tea,bias,cv);
+  const ox=pad.l+Math.min(bias,mx)/mx*pw, oy=pad.t+ph-Math.min(cv,mx)/mx*ph;
+  ctx.beginPath();ctx.arc(ox,oy,10,0,Math.PI*2);
+  ctx.fillStyle=sig>=4?'rgba(0,230,144,.2)':'rgba(255,64,112,.2)';ctx.fill();
+  ctx.beginPath();ctx.arc(ox,oy,6,0,Math.PI*2);
+  ctx.fillStyle=sig>=4?'#00e690':'#ff4070';ctx.fill();
+  ctx.strokeStyle='#e8edf5';ctx.lineWidth=2;ctx.stroke();
+  ctx.setLineDash([3,3]);ctx.strokeStyle='#e8edf522';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(ox,pad.t+ph);ctx.lineTo(ox,oy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(pad.l,oy);ctx.lineTo(ox,oy);ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle='#e8edf5';ctx.font='700 12px "Plus Jakarta Sans"';ctx.textAlign='left';
+  ctx.fillText(`${a[0]} — OPSpec`,pad.l,16);
+  ctx.fillStyle=sColor(sig);ctx.font='700 11px "JetBrains Mono"';ctx.textAlign='right';
+  ctx.fillText(`σ=${sig.toFixed(2)}  CV=${cv.toFixed(2)}%  Bias=${(bias>=0?'+':'')}${bias.toFixed(2)}%`,pad.l+pw,16);
+
+  document.getElementById('chartLegend').innerHTML=`<div style="margin-top:6px;font-size:10px">Point below a line = that QC procedure is adequate. ${sig>=4?'Method passes multiple QC procedures.':'Method requires enhanced QC.'}</div>`;
+}
+
+function drawPower(a,tea,cv,bias){
+  const c=document.getElementById('powerCanvas');c.style.display='block';
+  const{ctx,w,h}=prepCanvas(c,.85);
+  const sig=sigma(tea,bias,cv),dseCrit=Math.max(0,sig-1.65);
+  const pad={t:30,r:16,b:44,l:46},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+  ctx.clearRect(0,0,w,h);
+
+  ctx.strokeStyle='#1e3352';ctx.lineWidth=.5;
+  for(let i=0;i<=5;i++){
+    const x=pad.l+pw*i/5,y=pad.t+ph-ph*i/5;
+    ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+pw,y);ctx.stroke();
+    ctx.fillStyle='#5e7494';ctx.font='9px "JetBrains Mono"';
+    ctx.textAlign='center';ctx.fillText(i+'σ',x,pad.t+ph+14);
+    ctx.textAlign='right';ctx.fillText((i*20)+'%',pad.l-6,y+3);
+  }
+  ctx.fillStyle='#5e7494';ctx.font='10px "Plus Jakarta Sans"';ctx.textAlign='center';
+  ctx.fillText('Systematic Error (ΔSE)',pad.l+pw/2,h-2);
+  ctx.save();ctx.translate(10,pad.t+ph/2);ctx.rotate(-Math.PI/2);ctx.fillText('P(ed)',0,0);ctx.restore();
+
+  // 90% line
+  const y90=pad.t+ph*.1;
+  ctx.strokeStyle='#ffc23333';ctx.lineWidth=1;ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(pad.l,y90);ctx.lineTo(pad.l+pw,y90);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#ffc233';ctx.font='600 8px "Plus Jakarta Sans"';ctx.textAlign='left';
+  ctx.fillText('90%',pad.l+2,y90-3);
+
+  // Critical error line
+  if(dseCrit<=5){
+    const xc=pad.l+dseCrit/5*pw;
+    ctx.strokeStyle='#ff407033';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(xc,pad.t);ctx.lineTo(xc,pad.t+ph);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#ff4070';ctx.font='600 8px "JetBrains Mono"';ctx.textAlign='center';
+    ctx.fillText('ΔSEc='+dseCrit.toFixed(1),xc,pad.t+10);
+  }
+
+  QC_RULES.forEach(rule=>{
+    ctx.beginPath();
+    for(let i=0;i<=100;i++){
+      const dse=i/100*5,p=getPower(rule,dse);
+      const x=pad.l+dse/5*pw,y=pad.t+ph-p*ph;
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle=rule.color;ctx.lineWidth=1.5;ctx.stroke();
+  });
+
+  // Dots at critical error
+  if(dseCrit<=5){
+    QC_RULES.forEach(rule=>{
+      const p=getPower(rule,dseCrit);
+      const x=pad.l+dseCrit/5*pw,y=pad.t+ph-p*ph;
+      ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);
+      ctx.fillStyle=p>.9?'#00e690':'#ff4070';ctx.fill();
+      ctx.strokeStyle='#080e1a';ctx.lineWidth=1.2;ctx.stroke();
+    });
+  }
+
+  ctx.fillStyle='#e8edf5';ctx.font='700 12px "Plus Jakarta Sans"';ctx.textAlign='left';
+  ctx.fillText(`${a[0]} — Power Curves`,pad.l,16);
+  ctx.fillStyle=sColor(sig);ctx.font='700 11px "JetBrains Mono"';ctx.textAlign='right';
+  ctx.fillText(`σ=${sig.toFixed(2)}`,pad.l+pw,16);
+
+  document.getElementById('chartLegend').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${QC_RULES.map(r=>`<span style="display:flex;align-items:center;gap:3px"><span style="width:14px;height:2px;background:${r.color};display:inline-block"></span><span style="font-size:9px">${r.name}</span></span>`).join('')}</div><div style="font-size:9px;margin-top:4px"><span style="color:#00e690">Green dot</span> ≥90% at ΔSEcrit · <span style="color:#ff4070">Red dot</span> <90%</div>`;
+}
+
+function drawMethodDecision(a,tea,cv,bias){
+  const c=document.getElementById('methodCanvas');c.style.display='block';
+  const{ctx,w,h}=prepCanvas(c,.7);
+  const sig=sigma(tea,bias,cv);
+  const pad={t:30,r:16,b:16,l:16},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+
+  ctx.clearRect(0,0,w,h);
+  // Sigma gauge bar
+  const zones=[
+    {min:0,max:2,color:'#ff4070',label:'<2σ Unacceptable',action:'Stop. Redesign method.'},
+    {min:2,max:3,color:'#ff7a3d',label:'2-3σ Poor',action:'Max QC. Method improvement plan.'},
+    {min:3,max:4,color:'#ffc233',label:'3-4σ Marginal',action:'Multi-rule/N=4. Consider improvement.'},
+    {min:4,max:5,color:'#00e4b8',label:'4-5σ Good',action:'Multi-rule/N=2. Standard QC.'},
+    {min:5,max:6,color:'#00e690',label:'5-6σ Excellent',action:'1-3s/N=2. May reduce frequency.'},
+    {min:6,max:10,color:'#00e690',label:'6σ+ World Class',action:'1-3s/N=1-2. Minimal QC.'}
+  ];
+  const barH=ph*.35,barY=pad.t+10;
+  zones.forEach(z=>{
+    const x1=pad.l+z.min/10*pw,x2=pad.l+Math.min(z.max,10)/10*pw;
+    ctx.fillStyle=z.color+'22';ctx.fillRect(x1,barY,x2-x1,barH);
+    ctx.strokeStyle=z.color+'44';ctx.lineWidth=.5;ctx.strokeRect(x1,barY,x2-x1,barH);
+    ctx.fillStyle=z.color;ctx.font='600 8px "Plus Jakarta Sans"';ctx.textAlign='center';
+    ctx.fillText(z.label,(x1+x2)/2,barY+barH/2-4);
+    ctx.fillStyle='#5e7494';ctx.font='8px "Plus Jakarta Sans"';
+    ctx.fillText(z.action,(x1+x2)/2,barY+barH/2+8);
+  });
+
+  // Current marker
+  const clampedSig=Math.max(0,Math.min(10,sig));
+  const mx=pad.l+clampedSig/10*pw;
+  ctx.beginPath();ctx.moveTo(mx,barY-2);ctx.lineTo(mx-6,barY-10);ctx.lineTo(mx+6,barY-10);ctx.closePath();
+  ctx.fillStyle=sColor(sig);ctx.fill();
+  ctx.fillStyle='#e8edf5';ctx.font='800 12px "JetBrains Mono"';ctx.textAlign='center';
+  ctx.fillText(sig.toFixed(2)+'σ',mx,barY-14);
+
+  // Action items below
+  const rec=recQC(sig);
+  const ay=barY+barH+24;
+  ctx.fillStyle='#e8edf5';ctx.font='700 11px "Plus Jakarta Sans"';ctx.textAlign='left';
+  ctx.fillText('Method Decision:',pad.l,ay);
+  ctx.fillStyle=rec.r.color;ctx.font='700 13px "Plus Jakarta Sans"';
+  ctx.fillText(rec.r.name,pad.l,ay+18);
+  ctx.fillStyle='#5e7494';ctx.font='11px "Plus Jakarta Sans"';
+  // Word wrap
+  const maxW=pw;
+  wrapText(ctx,rec.n,pad.l,ay+36,maxW,14);
+
+  ctx.fillStyle='#e8edf5';ctx.font='700 11px "Plus Jakarta Sans"';ctx.textAlign='left';
+  ctx.fillText(`${a[0]}`,pad.l,16);
+  ctx.fillStyle=sColor(sig);ctx.font='700 11px "JetBrains Mono"';ctx.textAlign='right';
+  ctx.fillText(`CV=${cv.toFixed(2)}%  Bias=${(bias>=0?'+':'')}${bias.toFixed(2)}%`,pad.l+pw,16);
+
+  document.getElementById('chartLegend').innerHTML='';
+}
+
+function wrapText(ctx,text,x,y,maxW,lh){
+  const words=text.split(' '),lines=[];let line='';
+  words.forEach(w=>{
+    const test=line+w+' ';
+    if(ctx.measureText(test).width>maxW&&line){lines.push(line);line=w+' ';}
+    else line=test;
+  });
+  if(line)lines.push(line);
+  lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lh));
+}
+
+/* ============ MATRIX ============ */
+function renderMatrix(){
+  const ranges=[{l:'< 2.0',min:0,max:2,c:'sb-r'},{l:'2.0 – 2.9',min:2,max:3,c:'sb-r'},{l:'3.0 – 3.9',min:3,max:4,c:'sb-o'},{l:'4.0 – 4.9',min:4,max:5,c:'sb-y'},{l:'5.0 – 5.9',min:5,max:6,c:'sb-a'},{l:'≥ 6.0',min:6,max:99,c:'sb-g'}];
+  const recs=[
+    {t:'Not Acceptable',n:'Method redesign required.',r:'—',nn:'—',p:'—'},
+    {t:'Max QC / N=6',n:'Multi+12x with N=6.',r:'Full multi+12x',nn:'6',p:'4.0%'},
+    {t:'Multi-rule / N=4',n:'Multi-rule N=4 adequate.',r:'1-3s/2-2s/R-4s/4-1s',nn:'4',p:'3.0%'},
+    {t:'Multi-rule / N=2',n:'Standard multi-rule sufficient.',r:'1-3s/2-2s/R-4s/4-1s',nn:'2',p:'2.0%'},
+    {t:'1-3s / N=2',n:'Single rule excellent.',r:'1-3s',nn:'2',p:'0.9%'},
+    {t:'1-3s / N=1-2',n:'World class. Reduce if validated.',r:'1-3s',nn:'1-2',p:'<1%'}
+  ];
+  let h='<tr><th>Sigma</th><th>QC</th><th>Rules</th><th>N</th><th>Pfr</th></tr>';
+  ranges.forEach((r,i)=>{h+=`<tr><td><span class="sigma-badge ${r.c}">${r.l}</span></td><td style="text-align:left;font-family:'Plus Jakarta Sans';font-weight:600;font-size:10px">${recs[i].t}</td><td style="font-size:9px">${recs[i].r}</td><td>${recs[i].nn}</td><td>${recs[i].p}</td></tr>`;});
+  document.getElementById('matrixTable').innerHTML=h;
+}
+
+function calcRunSize(){
+  const sig=parseFloat(document.getElementById('runSigma').value)||4;
+  const rid=document.getElementById('runQC').value;
+  const er=1/parseInt(document.getElementById('errRate').value);
+  const ar=parseInt(document.getElementById('accRisk').value)/1000;
+  document.getElementById('errRateVal').textContent='1/'+document.getElementById('errRate').value;
+  document.getElementById('accRiskVal').textContent='1/'+Math.round(1000*ar);
+  const n=calcRS(sig,rid,er,ar);
+  const rule=QC_RULES.find(r=>r.id===rid)||QC_RULES[5];
+  const dse=Math.max(0,sig-1.65),pe=getPower(rule,dse);
+  const c=n>=50?'var(--green)':n>=10?'var(--yellow)':'var(--red)';
+  document.getElementById('runResult').innerHTML=`<div class="rv mono" style="color:${c}">${n>=9999?'∞':n}</div><div class="ru">${n>=9999?'Unlimited':n+' patient samples'}</div><div style="font-size:10px;color:var(--muted);margin-top:4px">P(ed) at ΔSEcrit: ${(pe*100).toFixed(1)}%</div>`;
+}
+
+function renderRiskTable(){
+  const rows=[
+    {s:'< 3',r:'Critical',c:'risk-critical',a:'Stop reporting. Immediate remediation.',f:'Every batch'},
+    {s:'3.0–3.9',r:'High',c:'risk-high',a:'Max QC (Multi+12x/N=6). Short runs.',f:'Every 20 patients'},
+    {s:'4.0–4.9',r:'Moderate',c:'risk-moderate',a:'Multi-rule/N=2-4. Regular review.',f:'Every 50 patients'},
+    {s:'5.0–5.9',r:'Low',c:'risk-low',a:'1-3s/N=2. Standard frequency.',f:'Every 100 patients'},
+    {s:'≥ 6.0',r:'Minimal',c:'risk-low',a:'1-3s/N=1-2. Reduced frequency OK.',f:'Every 200 patients'}
+  ];
+  let h='<tr><th>Sigma</th><th>Risk</th><th>Action</th><th>Frequency</th></tr>';
+  rows.forEach(r=>{h+=`<tr><td class="mono">${r.s}</td><td><span class="risk-pill ${r.c}" style="font-size:9px;padding:2px 8px">${r.r}</span></td><td style="text-align:left;font-family:'Plus Jakarta Sans';font-size:9px">${r.a}</td><td style="font-size:9px">${r.f}</td></tr>`;});
+  document.getElementById('riskTable').innerHTML=h;
+}
+
+/* ============ DATABASE ============ */
+function initDB(){
+  let chips='<div class="chip active" data-d="all" onclick="setDBDept(\'all\',this)">All</div>';
+  DEPT_ORDER.forEach(d=>{const c=DB.filter(a=>a[1]===d).length;chips+=`<div class="chip" data-d="${d}" onclick="setDBDept('${d}',this)">${DEPTS[d].split(' ')[0]} (${c})</div>`;});
+  document.getElementById('dbChips').innerHTML=chips;
+}
+function setDBDept(d,el){S.dbDept=d;document.querySelectorAll('#dbChips .chip').forEach(c=>c.classList.remove('active'));if(el)el.classList.add('active');renderDB();}
+
+function renderDB(){
+  const q=(document.getElementById('dbSearch').value||'').toLowerCase();
+  let list=DB.map((a,i)=>({a,i}));
+  if(S.dbDept!=='all')list=list.filter(x=>x.a[1]===S.dbDept);
+  if(q)list=list.filter(x=>x.a[0].toLowerCase().includes(q)||DEPTS[x.a[1]].toLowerCase().includes(q));
+  list.sort((a,b)=>sigma(b.a[4],b.a[8],b.a[7])-sigma(a.a[4],a.a[8],a.a[7]));
+  document.getElementById('dbList').innerHTML=list.map(x=>{
+    const s=sigma(x.a[4],x.a[8],x.a[7]);
+    return `<div class="ai" onclick="dbToCalc(${x.i})">
+      <span class="td ${tClass(s)}"></span>
+      <div class="an">${x.a[0]}<div class="ad">${DEPTS[x.a[1]]} · TEa ${x.a[4]}% · CV ${x.a[7]}% · Bias ${x.a[8]}%</div></div>
+      <div class="sigma-badge ${sClass(s)} mono">${s.toFixed(1)}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('dbCount').textContent=`${list.length} of ${DB.length} analytes`;
+}
+
+function dbToCalc(idx){
+  document.getElementById('selAnalyte').value=idx;
+  S.tab='calc';
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab==='calc'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-calc').classList.add('active');
+  onAnalyteSelect();
+  // Scroll to top
+  document.querySelector('.main').scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ============ DASHBOARD ============ */
+function renderDash(){
+  const useCustom=S.dbIdx>=0;
+  const sigmas=DB.map(a=>{
+    if(useCustom) return sigma(a[4],S.bias,S.cv);
+    return sigma(a[4],a[8],a[7]);
+  });
+  const avg=sigmas.reduce((s,v)=>s+v,0)/sigmas.length;
+  const above6=sigmas.filter(s=>s>=6).length, below3=sigmas.filter(s=>s<3).length;
+  const critLow=DB.filter((a,i)=>a[9]&&sigmas[i]<4).length;
+
+  document.getElementById('dashStats').innerHTML=`
+    <div class="sbox"><div class="sv" style="color:var(--accent)">${DB.length}</div><div class="sl">CLIA Analytes</div></div>
+    <div class="sbox"><div class="sv mono" style="color:${sColor(avg)}">${avg.toFixed(1)}σ</div><div class="sl">Mean Sigma${useCustom?' (your CV/Bias)':''}</div></div>
+    <div class="sbox"><div class="sv" style="color:var(--green)">${above6}</div><div class="sl">World Class</div></div>
+    <div class="sbox"><div class="sv" style="color:${critLow?'var(--red)':'var(--green)'}">${critLow}</div><div class="sl">Critical Alerts</div></div>
+  `;
+
+  // Distribution
+  const c=document.getElementById('distCanvas');
+  const{ctx,w,h}=prepCanvas(c,.4);
+  ctx.clearRect(0,0,w,h);
+  const bins=[{l:'<2',mn:0,mx:2,c:'#ff4070'},{l:'2-3',mn:2,mx:3,c:'#ff7a3d'},{l:'3-4',mn:3,mx:4,c:'#ffc233'},{l:'4-5',mn:4,mx:5,c:'#00e4b8'},{l:'5-6',mn:5,mx:6,c:'#00e690'},{l:'6+',mn:6,mx:99,c:'#00e690'}];
+  const counts=bins.map(b=>sigmas.filter(s=>s>=b.mn&&s<b.mx).length);
+  const maxC=Math.max(...counts,1);
+  const pad={t:8,r:8,b:20,l:32},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+  const bw=(pw-20)/bins.length-4;
+  bins.forEach((b,i)=>{
+    const bh=Math.max(2,counts[i]/maxC*ph);
+    const x=pad.l+i*(bw+4),y=pad.t+ph-bh;
+    ctx.fillStyle=b.c;ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(x,y,bw,bh,[3,3,0,0]);else{ctx.rect(x,y,bw,bh);}
+    ctx.fill();
+    ctx.fillStyle='#e8edf5';ctx.font='600 9px "JetBrains Mono"';ctx.textAlign='center';
+    ctx.fillText(counts[i],x+bw/2,y-3);
+    ctx.fillStyle='#5e7494';ctx.font='9px "Plus Jakarta Sans"';
+    ctx.fillText(b.l,x+bw/2,pad.t+ph+12);
+  });
+  document.getElementById('distNote').textContent=useCustom?`Using your method: CV=${S.cv.toFixed(2)}%, Bias=${(S.bias>=0?'+':'')}${S.bias.toFixed(2)}%`:'Using database default CV/Bias values';
+
+  // Dept summary
+  document.getElementById('deptSummary').innerHTML=DEPT_ORDER.map(d=>{
+    const items=DB.filter(a=>a[1]===d);if(!items.length)return'';
+    const ds=items.map(a=>useCustom?sigma(a[4],S.bias,S.cv):sigma(a[4],a[8],a[7]));
+    const avg2=ds.reduce((s,v)=>s+v,0)/ds.length;
+    const bad=ds.filter(s=>s<4).length;
+    return `<div class="mr" style="cursor:pointer;padding:6px 0" onclick="dbToCalc(${DB.indexOf(items[0])})">
+      <span class="ml"><span class="td ${tClass(avg2)}"></span>${DEPTS[d]}<div style="font-size:9px;color:var(--muted)">${items.length} analytes · ${bad} below 4σ</div></span>
+      <span class="mv mono" style="color:${sColor(avg2)}">${avg2.toFixed(1)}σ</span>
+    </div>`;
+  }).join('');
+
+  // Critical alerts
+  const crits=DB.map((a,i)=>({a,i,s:sigmas[i]})).filter(x=>x.a[9]&&x.s<4).sort((a,b)=>a.s-b.s);
+  document.getElementById('critAlerts').innerHTML=crits.length?crits.slice(0,5).map(x=>`<div class="ai" onclick="dbToCalc(${x.i})"><span class="td ${tClass(x.s)}" style="animation:pulse 2s infinite"></span><div class="an">${x.a[0]}<div class="ad">${DEPTS[x.a[1]]} · TEa ${x.a[4]}% · σ=${x.s.toFixed(1)}</div></div><div class="sigma-badge ${sClass(x.s)} mono">${x.s.toFixed(1)}</div></div>`).join('')+(crits.length>5?`<div style="text-align:center;padding:6px;color:var(--muted);font-size:10px">+${crits.length-5} more</div>`:''):'<div style="text-align:center;padding:12px;color:var(--green);font-size:11px"><i class="fa-solid fa-check-circle"></i> All critical analytes meet threshold</div>';
+}
+
+/* ============ INIT ============ */
+function init(){
+  populateSelect();
+  initDB();
+  renderDB();
+  renderMatrix();
+  calcRunSize();
+  renderRiskTable();
+  renderDash();
+  // Add CSS pulse animation
+  const style=document.createElement('style');
+  style.textContent='@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}';
+  document.head.appendChild(style);
+}
+document.addEventListener('DOMContentLoaded',init);
+
+// RoundRect polyfill
+if(!CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
+    if(!Array.isArray(r))r=[r,r,r,r];
+    this.moveTo(x+r[0],y);this.lineTo(x+w-r[1],y);this.quadraticCurveTo(x+w,y,x+w,y+r[1]);
+    this.lineTo(x+w,y+h-r[2]);this.quadraticCurveTo(x+w,y+h,x+w-r[2],y+h);
+    this.lineTo(x+r[3],y+h);this.quadraticCurveTo(x,y+h,x,y+h-r[3]);
+    this.lineTo(x,y+r[0]);this.quadraticCurveTo(x,y,x+r[0],y);this.closePath();
+  };
+}
+</script>
+
+</body></html>
