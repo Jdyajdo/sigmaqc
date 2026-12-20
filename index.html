@@ -191,8 +191,9 @@ canvas.no-data{opacity:.4}
 <header>
   <h1>Sigma<span>QC</span></h1>
   <div class="badge">CLIA 2025</div>
+  <div class="badge" style="background:rgba(167,107,250,.1);color:var(--purple)">Engine v2.1</div>
   <div class="spacer"></div>
-  <div class="badge" style="background:rgba(61,160,255,.1);color:var(--blue)" id="analyteCountBadge">120 analytes</div>
+  <div class="badge" style="background:rgba(61,160,255,.1);color:var(--blue)" id="analyteCountBadge">…</div>
 </header>
 
 <nav class="tab-bar" id="tabBar">
@@ -319,12 +320,14 @@ canvas.no-data{opacity:.4}
     <div class="card card-sm">
       <div class="card-title">Error Detection Power Comparison</div>
       <div class="tw"><table id="powerTable"><tbody><tr><th>QC Procedure</th><th>N</th><th>Pfr</th><th>P(ed)</th><th></th></tr></tbody></table></div>
+      <div class="hint" style="margin:8px 0 0;font-size:9px"><i class="fa-solid fa-square-root-variable"></i> Single rules: exact — P=1−(1−(Φ(δ−k)+Φ(−δ−k)))^N. Multirule: seeded Monte-Carlo (Pfr 150k / P(ed) 50k events) — 1-3s &amp; R-4s within-run (range&gt;4σ), 2-2s / 4-1s / 8x / 12x on consecutive controls across QC events. R-4s is shift-invariant (random-error rule).</div>
     </div>
 
     <!-- Run Size -->
     <div class="card card-sm">
-      <div class="card-title">Run Size Estimation</div>
+      <div class="card-title">Run Size Estimation (Risk-Based)</div>
       <div class="g2" id="runSizes"></div>
+      <div class="hint" style="margin:8px 0 0;font-size:9px"><i class="fa-solid fa-shield-halved"></i> Max patient samples between QC events at error rate 1/200 samples. Model: E(Nuf)=n[(1−P(ed))/2+(1−P(ed))²/P(ed)] ≤ risk ÷ error-rate.</div>
     </div>
 
     <!-- What-If: Bias Impact -->
@@ -359,7 +362,7 @@ canvas.no-data{opacity:.4}
 <div class="page" id="page-matrix">
   <div class="card card-sm">
     <div class="card-title">Westgard Sigma Verification Matrix</div>
-    <p style="font-size:10px;color:var(--muted);margin-bottom:8px">Based on your current method's CV and Bias, analytes are mapped to sigma ranges.</p>
+    <p style="font-size:10px;color:var(--muted);margin-bottom:8px" id="matrixMode">Live mapping of all analytes to sigma ranges.</p>
     <div class="tw"><table id="matrixTable"></table></div>
   </div>
   <div class="card card-sm">
@@ -367,16 +370,16 @@ canvas.no-data{opacity:.4}
     <div class="g2">
       <div class="ig"><label>Method Sigma</label><input type="number" id="runSigma" step="any" value="4" oninput="calcRunSize()"></div>
       <div class="ig"><label>QC Procedure</label><select id="runQC" onchange="calcRunSize()">
-        <option value="mr-2">Multi-rule/N=2</option><option value="mr-4">Multi-rule/N=4</option>
+        <option value="mr-2">Multi-rule/N=2</option><option value="mr-4" selected>Multi-rule/N=4</option>
         <option value="1-3s-2">1-3s/N=2</option><option value="1-3s-4">1-3s/N=4</option><option value="1-3s-6">1-3s/N=6</option>
       </select></div>
     </div>
     <div class="ig">
-      <label>Error Rate: <span class="val-display" id="errRateVal">1/200</span></label>
+      <label>Error Rate (1 error per N samples): <span class="val-display" id="errRateVal">1/200</span></label>
       <input type="range" id="errRate" min="100" max="1000" value="200" step="50" oninput="calcRunSize()">
     </div>
     <div class="ig">
-      <label>Acceptable Risk: <span class="val-display" id="accRiskVal">1/1000</span></label>
+      <label>Acceptable Risk (1 unreliable result per N): <span class="val-display" id="accRiskVal">1/1000</span></label>
       <input type="range" id="accRisk" min="1" max="100" value="1" step="1" oninput="calcRunSize()">
     </div>
     <div class="run-result" id="runResult">Select parameters above</div>
@@ -384,6 +387,7 @@ canvas.no-data{opacity:.4}
   <div class="card card-sm">
     <div class="card-title">Patient Risk Categorization Guide</div>
     <div class="tw"><table id="riskTable"></table></div>
+    <div style="font-size:9px;color:var(--muted);margin-top:6px">*Max run size computed at error rate 1/200 samples and risk 1/1000 — adjust in the Run Size Calculator above.</div>
   </div>
 </div>
 
@@ -405,6 +409,7 @@ canvas.no-data{opacity:.4}
   </div>
   <div class="card card-sm">
     <div class="card-title">Department Summary</div>
+    <div style="font-size:9px;color:var(--muted);margin-bottom:6px" id="deptMode"></div>
     <div id="deptSummary"></div>
   </div>
   <div class="card card-sm">
@@ -562,16 +567,18 @@ const DB = [
 const DEPTS = {CH:"General Chemistry",LI:"Lipids & Cardiac",TH:"Thyroid",HO:"Hormones",TM:"Tumor Markers",HE:"Hematology",CO:"Coagulation",DR:"Therapeutic Drugs",TO:"Toxicology",UR:"Urinalysis",AB:"Blood Gas",SC:"Special Chemistry"};
 const DEPT_ORDER = ["CH","LI","TH","HO","TM","HE","CO","DR","TO","UR","AB","SC"];
 
+/* v2.1: pfr and k are COMPUTED (engine below), never hardcoded.
+   mr-2 is the classic Westgard N=2 multirule: 1-3s/2-2s/R-4s (4-1s needs 4 controls). */
 const QC_RULES = [
-  {id:"1-2s-2",name:"1-2s / N=2",n:2,k:2.0,pfr:9.0,rules:["1-2s"],color:"#ff4070"},
-  {id:"1-2.5s-2",name:"1-2.5s / N=2",n:2,k:2.3,pfr:4.6,rules:["1-2.5s"],color:"#ff7a3d"},
-  {id:"1-3s-2",name:"1-3s / N=2",n:2,k:3.0,pfr:0.9,rules:["1-3s"],color:"#ffc233"},
-  {id:"1-3s-4",name:"1-3s / N=4",n:4,k:2.7,pfr:1.8,rules:["1-3s"],color:"#00e4b8"},
-  {id:"1-3s-6",name:"1-3s / N=6",n:6,k:2.5,pfr:2.7,rules:["1-3s"],color:"#3da0ff"},
-  {id:"mr-2",name:"Multi-rule / N=2",n:2,k:2.4,pfr:2.0,rules:["1-3s","2-2s","R-4s","4-1s"],color:"#00e690"},
-  {id:"mr-4",name:"Multi-rule / N=4",n:4,k:2.0,pfr:3.0,rules:["1-3s","2-2s","R-4s","4-1s"],color:"#a76bfa"},
-  {id:"mr-4-8x",name:"Multi+8x / N=4",n:4,k:1.8,pfr:3.5,rules:["1-3s","2-2s","R-4s","4-1s","8x"],color:"#ec4899"},
-  {id:"mr-6-12x",name:"Multi+12x / N=6",n:6,k:1.5,pfr:4.0,rules:["1-3s","2-2s","R-4s","4-1s","8x","12x"],color:"#f97316"}
+  {id:"1-2s-2",name:"1-2s / N=2",n:2,rules:["1-2s"],color:"#ff4070",multi:false},
+  {id:"1-2.5s-2",name:"1-2.5s / N=2",n:2,rules:["1-2.5s"],color:"#ff7a3d",multi:false},
+  {id:"1-3s-2",name:"1-3s / N=2",n:2,rules:["1-3s"],color:"#ffc233",multi:false},
+  {id:"1-3s-4",name:"1-3s / N=4",n:4,rules:["1-3s"],color:"#00e4b8",multi:false},
+  {id:"1-3s-6",name:"1-3s / N=6",n:6,rules:["1-3s"],color:"#3da0ff",multi:false},
+  {id:"mr-2",name:"Multi-rule / N=2",n:2,rules:["1-3s","2-2s","R-4s"],color:"#00e690",multi:true},
+  {id:"mr-4",name:"Multi-rule / N=4",n:4,rules:["1-3s","2-2s","R-4s","4-1s"],color:"#a76bfa",multi:true},
+  {id:"mr-4-8x",name:"Multi+8x / N=4",n:4,rules:["1-3s","2-2s","R-4s","4-1s","8x"],color:"#ec4899",multi:true},
+  {id:"mr-6-12x",name:"Multi+12x / N=6",n:6,rules:["1-3s","2-2s","R-4s","4-1s","8x","12x"],color:"#f97316",multi:true}
 ];
 
 /* ============ STATE ============ */
@@ -604,44 +611,113 @@ function riskCat(crit,s){
 }
 
 function recQC(s){
-  if(s>=6) return {r:QC_RULES[2],n:"1-3s/N=2 is sufficient. World-class performance allows reduced QC frequency."};
-  if(s>=5) return {r:QC_RULES[2],n:"1-3s/N=2 adequate. Consider N=1 with validation."};
-  if(s>=4) return {r:QC_RULES[5],n:"Multi-rule/N=2 recommended. Good balance of detection and cost."};
-  if(s>=3) return {r:QC_RULES[6],n:"Multi-rule/N=4 required. Active method improvement plan needed."};
-  return {r:QC_RULES[8],n:"Maximum QC insufficient. Method redesign is mandatory. Stop patient reporting."};
+  /* Westgard Sigma Rules mapping (refined v2.1):
+     ≥6σ 1-3s N=2 · 5–6σ multirule N=2 · 4–5σ multirule+4-1s N=4
+     3–4σ +8-x N=4 short runs + improvement · <3σ max QC safeguard + method redesign */
+  if(s>=6) return {id:'1-3s-2',n:"World-class performance. Single rule 1-3s with N=2 per QC event is sufficient; QC frequency can be extended on a risk basis (see run size)."};
+  if(s>=5) return {id:'mr-2',n:"Excellent performance. Westgard multirule 1-3s/2-2s/R-4s with N=2 per QC event."};
+  if(s>=4) return {id:'mr-4',n:"Good performance. Multirule 1-3s/2-2s/R-4s/4-1s with N=4 (e.g., 2 levels × 2 QC events per run)."};
+  if(s>=3) return {id:'mr-4-8x',n:"Marginal performance. Enhanced multirule +4-1s +8-x with N=4 and shortened runs; begin method improvement now."};
+  return {id:'mr-6-12x',n:"Unacceptable (<3σ). Statistical QC alone cannot provide adequate error detection — apply maximum QC (multirule +8-x/+12-x, N=6, minimal run size) only as a safeguard while correcting or replacing the method."};
 }
 
-/* Power Functions */
+/* ============ QC POWER & RISK ENGINE v2.1 ============
+   MODEL (documented for independent validation):
+   - Control z-values are iid N(dse,1); dse = systematic shift in SD units.
+   - Single 1-kz rules (exact): P = 1-(1-(Φ(dse-k)+Φ(-dse-k)))^N.
+   - Multirule (classic Westgard definitions, steady-state per QC event):
+       1-3s  any control in the event outside ±3σ            (within event)
+       R-4s  within-event range (max-min) > 4σ               (within event)
+       2-2s  two CONSECUTIVE controls both >+2σ or both <−2σ (may span events)
+       4-1s  four consecutive all >+1σ or all <−1σ           (may span events)
+       8x/12x 8/12 consecutive all on same side of the mean  (may span events)
+     Rejection probability by seeded Monte-Carlo (mulberry32 + Box-Muller),
+     warm-up events excluded — deterministic and reproducible.
+   - Run size (patient-risk model): an error starts at a random point within a
+     run of n patient samples (expected n/2 affected in the first run); results
+     are held until the QC event accepts; an undetected error persists across
+     runs until a rejecting QC event.
+       E(Nuf) = n·[(1-Ped)/2 + (1-Ped)²/Ped] ≤ AR/ER
+     where AR = acceptable risk of an unreliable final patient result and
+     ER = rate of significant errors per patient sample. */
 function p1ks(dse,k,n){ const p=1-(nCDF(k-dse)-nCDF(-k-dse)); return Math.min(1,1-Math.pow(Math.max(0,1-p),n)); }
-function p2_2s(dse){ const ph=1-nCDF(2-dse),pl=nCDF(-2-dse); return Math.min(1,Math.pow(ph,2)+Math.pow(pl,2)); }
-function pR4s(dse){ const p=1-nCDF(2-dse/2)+nCDF(-2-dse/2); return Math.min(1,2*Math.pow(Math.max(0,p),2)); }
-function p4_1s(dse,n){ if(n<4)return 0; const ph=1-nCDF(1-dse),pl=nCDF(-1-dse),r=Math.max(1,n-3); return Math.min(1,r*(Math.pow(ph,4)+Math.pow(pl,4))); }
-function p8x(dse,n){ if(n<8)return 0; const ph=1-nCDF(-dse),pl=nCDF(-dse),r=Math.max(1,n-7); return Math.min(1,r*(Math.pow(ph,8)+Math.pow(pl,8))); }
-function p12x(dse,n){ if(n<12)return 0; const ph=1-nCDF(-dse),pl=nCDF(-dse),r=Math.max(1,n-11); return Math.min(1,r*(Math.pow(ph,12)+Math.pow(pl,12))); }
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function kOf(rule){const r=rule.rules[0];return r==='1-2s'?2:r==='1-2.5s'?2.5:3;}
 
-function getPower(rule,dse){
-  if(rule.rules.length>1){
-    let pn=1;
-    for(const r of rule.rules){
-      let p=0;
-      if(r==='1-2s')p=p1ks(dse,2,rule.n);else if(r==='1-2.5s')p=p1ks(dse,2.5,rule.n);
-      else if(r==='1-3s')p=p1ks(dse,3,rule.n);else if(r==='2-2s')p=p2_2s(dse);
-      else if(r==='R-4s')p=pR4s(dse);else if(r==='4-1s')p=p4_1s(dse,rule.n);
-      else if(r==='8x')p=p8x(dse,rule.n);else if(r==='12x')p=p12x(dse,rule.n);
-      pn*=(1-Math.min(1,p));
+const MC_CACHE={};
+function mcReject(rule,dse,events){
+  const key=rule.id+'|'+dse.toPrecision(6)+'|'+events;
+  if(MC_CACHE[key]!==undefined)return MC_CACHE[key];
+  const n=rule.n,has=id=>rule.rules.indexOf(id)>=0;
+  const has1kz=has('1-2s')||has('1-2.5s')||has('1-3s');
+  const k=has('1-2s')?2:has('1-2.5s')?2.5:3;
+  const r22=has('2-2s'),r41=has('4-1s'),r4s=has('R-4s'),w8=has('8x'),w12=has('12x');
+  const rand=mulberry32((hashStr(rule.id)+Math.round(dse*1000)*7919+events*13)>>>0);
+  let spare=null;
+  const nz=function(){if(spare!==null){const s=spare;spare=null;return s;}
+    let u=rand();while(u<=1e-12)u=rand();
+    const v=rand(),m=Math.sqrt(-2*Math.log(u));
+    spare=m*Math.sin(6.283185307179586*v);return m*Math.cos(6.283185307179586*v);};
+  let z1=0,z2=0,z3=0,z4=0,sPos=0,sNeg=0,rejected=0,counted=0;
+  const WARM=3;
+  for(let e=0;e<events+WARM;e++){
+    let ev=false,mn=1e9,mx=-1e9;
+    for(let i=0;i<n;i++){
+      const z=nz()+dse;
+      z4=z3;z3=z2;z2=z1;z1=z;
+      if(z>0){sPos++;sNeg=0;}else{sNeg++;sPos=0;}
+      if(has1kz&&(z>k||z<-k))ev=true;
+      if(r22&&((z1>2&&z2>2)||(z1<-2&&z2<-2)))ev=true;
+      if(r41&&((z1>1&&z2>1&&z3>1&&z4>1)||(z1<-1&&z2<-1&&z3<-1&&z4<-1)))ev=true;
+      if(w8&&(sPos>=8||sNeg>=8))ev=true;
+      if(w12&&(sPos>=12||sNeg>=12))ev=true;
+      if(z<mn)mn=z;if(z>mx)mx=z;
     }
-    return 1-pn;
+    if(r4s&&(mx-mn)>4)ev=true;
+    if(e>=WARM){counted++;if(ev)rejected++;}
   }
-  const r=rule.rules[0];
-  if(r==='1-2s')return p1ks(dse,2,rule.n);if(r==='1-2.5s')return p1ks(dse,2.5,rule.n);
-  if(r==='1-3s')return p1ks(dse,3,rule.n);return 0;
+  const res=counted?rejected/counted:0;
+  MC_CACHE[key]=res;return res;
 }
-
+function getPower(rule,dse){
+  if(!rule.multi)return p1ks(Math.max(0,dse),kOf(rule),rule.n);
+  return mcReject(rule,Math.max(0,dse),50000);
+}
+function getPfr(rule){
+  if(!rule.multi)return p1ks(0,kOf(rule),rule.n);
+  return mcReject(rule,0,150000);
+}
+/* Systematic shift (in SD) at which the procedure reaches 90% error detection */
+function d90(rule){
+  if(rule.d90c!==undefined)return rule.d90c;
+  let lo=0,hi=8;
+  for(let i=0;i<14;i++){const mid=(lo+hi)/2;
+    const p=rule.multi?mcReject(rule,mid,50000):p1ks(mid,kOf(rule),rule.n);
+    if(p>=0.9)hi=mid;else lo=mid;}
+  rule.d90c=hi;return hi;
+}
+/* E(Nuf) per unit run size, as a function of Ped */
+function enufDenom(pe){const q=1-Math.min(0.9999999,Math.max(0,pe));return q/2+q*q/Math.max(pe,1e-9);}
+/* Run size solver: max patient samples between QC events such that
+   E(Nuf) ≤ AR/ER. Returns {feasible, n, ped, enuf, bound} — by construction
+   every feasible output satisfies the stated risk bound. */
 function calcRS(sig,rid,er,ar){
   const rule=QC_RULES.find(r=>r.id===rid)||QC_RULES[5];
-  const dse=Math.max(0,sig-1.65),pe=getPower(rule,dse);
-  if(pe>=.9999)return 9999;
-  return Math.min(9999,Math.max(1,Math.round((ar/er)/Math.max(.0001,1-pe))));
+  const dse=Math.max(0,sig-1.65);
+  const out={rule:rule,dse:dse};
+  if(dse<=0.001){out.feasible=false;out.pe=getPfr(rule);out.reason='ΔSEcrit ≤ 0 — method exceeds TEa before QC';return out;}
+  const pe=getPower(rule,dse);
+  out.pe=pe;
+  const bound=ar/er;out.bound=bound;
+  const den=enufDenom(pe);out.den=den;
+  const nR=Math.floor(bound/den);
+  if(nR<1){out.feasible=false;out.reason='P(ed)='+(pe*100).toFixed(1)+'% at ΔSEcrit — no run size meets this risk target';return out;}
+  out.feasible=true;
+  out.n=Math.min(nR,1000);
+  out.capped=nR>1000;
+  out.enuf=out.n*den;
+  return out;
 }
 
 /* ============ TOAST ============ */
@@ -759,7 +835,8 @@ function _doUpdate(){
   const sig=sigma(tea,bias,cv), nq=nqpi(tea,bias,cv), mse=maxSE(tea,bias,cv);
   const dseCrit=Math.max(0,sig-1.65);
   const risk=riskCat(a[9],sig), rec=recQC(sig);
-  const pEd=getPower(rec.r,dseCrit);
+  const recRule=QC_RULES.find(r=>r.id===rec.id);
+  const pEd=getPower(recRule,dseCrit);
 
   // Sigma hero
   document.getElementById('sigmaVal').textContent=sig.toFixed(2)+'σ';
@@ -786,10 +863,10 @@ function _doUpdate(){
   // Recommendation
   const rb=document.getElementById('recBox');
   rb.className='rec-box '+(sig>=4?'ok':sig>=3?'warn':'danger');
-  rb.style.borderLeftColor=rec.r.color;
-  document.getElementById('recTitle').textContent=rec.r.name;
-  document.getElementById('recTitle').style.color=rec.r.color;
-  document.getElementById('recRules').textContent=`Rules: ${rec.r.rules.join(', ')}  ·  N=${rec.r.n}  ·  Pfr=${rec.r.pfr}%`;
+  rb.style.borderLeftColor=recRule.color;
+  document.getElementById('recTitle').textContent=recRule.name;
+  document.getElementById('recTitle').style.color=recRule.color;
+  document.getElementById('recRules').textContent=`Rules: ${recRule.rules.join(', ')}  ·  N=${recRule.n}  ·  Pfr=${(getPfr(recRule)*100).toFixed(1)}%  ·  P(ed) at ΔSEcrit: ${(pEd*100).toFixed(1)}%`;
   document.getElementById('recNote').textContent=rec.n;
 
   // Details
@@ -809,18 +886,22 @@ function _doUpdate(){
     const p=getPower(rule,dseCrit);
     const ok=p>.9;
     pt+=`<tr><td style="text-align:left;font-family:'Plus Jakarta Sans';font-weight:600;font-size:10px;color:${rule.color}">${rule.name}</td>
-      <td>${rule.n}</td><td>${rule.pfr}%</td>
+      <td>${rule.n}</td><td>${(getPfr(rule)*100).toFixed(1)}%</td>
       <td style="color:${ok?'var(--green)':'var(--red)'}">${(p*100).toFixed(1)}%</td>
       <td><span class="td ${ok?'td-g':'td-r'}"></span></td></tr>`;
   });
   document.getElementById('powerTable').innerHTML=pt;
 
-  // Run sizes
+  // Run sizes (risk-based; every feasible output satisfies E(Nuf) ≤ AR/ER by construction)
   let rs='';
   [{l:'Risk ≤ 1/1000',v:1/1000},{l:'Risk ≤ 1/500',v:1/500},{l:'Risk ≤ 1/100',v:1/100}].forEach(r=>{
-    const n=calcRS(sig,rec.r.id,1/200,r.v);
-    const c=n>=50?'var(--green)':n>=10?'var(--yellow)':n>=9999?'var(--green)':'var(--red)';
-    rs+=`<div class="sbox"><div class="sv mono" style="color:${c};font-size:20px">${n>=9999?'∞':n}</div><div class="sl">${r.l}<br>${n>=9999?'Unlimited':n+' samples'}</div></div>`;
+    const res=calcRS(sig,recRule.id,1/200,r.v);
+    if(!res.feasible){
+      rs+=`<div class="sbox"><div class="sv mono" style="color:var(--red);font-size:18px">—</div><div class="sl">${r.l}<br>not achievable</div></div>`;
+    }else{
+      const c=res.n>=50?'var(--green)':res.n>=10?'var(--yellow)':'var(--red)';
+      rs+=`<div class="sbox"><div class="sv mono" style="color:${c};font-size:20px">${res.n}</div><div class="sl">${r.l}<br>${res.n} sample${res.n>1?'s':''}${res.capped?' (cap)':''} · E(Nuf)=${res.enuf.toFixed(2)}</div></div>`;
+    }
   });
   document.getElementById('runSizes').innerHTML=rs;
 
@@ -917,7 +998,8 @@ function drawOPSpec(a,tea,cv,bias){
   ctx.fillText('Bias (%)',pad.l+pw/2,h-2);
   ctx.save();ctx.translate(12,pad.t+ph/2);ctx.rotate(-Math.PI/2);ctx.fillText('CV (%)',0,0);ctx.restore();
 
-  // QC lines
+  // QC lines — k = 1.65 + systematic shift detected with 90% probability (engine-computed)
+  QC_RULES.forEach(r=>{if(r.k===undefined)r.k=1.65+d90(r);});
   QC_RULES.filter(r=>r.k<=mx).forEach(rule=>{
     const cvAt0=Math.min(mx,tea/rule.k),biasAt0=Math.min(mx,tea);
     ctx.beginPath();ctx.moveTo(pad.l,pad.t+ph-cvAt0/mx*ph);
@@ -988,8 +1070,8 @@ function drawPower(a,tea,cv,bias){
 
   QC_RULES.forEach(rule=>{
     ctx.beginPath();
-    for(let i=0;i<=100;i++){
-      const dse=i/100*5,p=getPower(rule,dse);
+    for(let i=0;i<=20;i++){
+      const dse=i/20*5,p=getPower(rule,dse);
       const x=pad.l+dse/5*pw,y=pad.t+ph-p*ph;
       i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
     }
@@ -1051,12 +1133,12 @@ function drawMethodDecision(a,tea,cv,bias){
   ctx.fillText(sig.toFixed(2)+'σ',mx,barY-14);
 
   // Action items below
-  const rec=recQC(sig);
+  const rec=recQC(sig),recRule=QC_RULES.find(r=>r.id===rec.id);
   const ay=barY+barH+24;
   ctx.fillStyle='#e8edf5';ctx.font='700 11px "Plus Jakarta Sans"';ctx.textAlign='left';
   ctx.fillText('Method Decision:',pad.l,ay);
-  ctx.fillStyle=rec.r.color;ctx.font='700 13px "Plus Jakarta Sans"';
-  ctx.fillText(rec.r.name,pad.l,ay+18);
+  ctx.fillStyle=recRule.color;ctx.font='700 13px "Plus Jakarta Sans"';
+  ctx.fillText(recRule.name,pad.l,ay+18);
   ctx.fillStyle='#5e7494';ctx.font='11px "Plus Jakarta Sans"';
   // Word wrap
   const maxW=pw;
@@ -1083,18 +1165,30 @@ function wrapText(ctx,text,x,y,maxW,lh){
 
 /* ============ MATRIX ============ */
 function renderMatrix(){
+  /* v2.1: live integration — maps ALL analytes into sigma ranges using the
+     current method CV/Bias (or DB defaults if no analyte selected), with
+     engine-computed Pfr per recommended procedure. */
   const ranges=[{l:'< 2.0',min:0,max:2,c:'sb-r'},{l:'2.0 – 2.9',min:2,max:3,c:'sb-r'},{l:'3.0 – 3.9',min:3,max:4,c:'sb-o'},{l:'4.0 – 4.9',min:4,max:5,c:'sb-y'},{l:'5.0 – 5.9',min:5,max:6,c:'sb-a'},{l:'≥ 6.0',min:6,max:99,c:'sb-g'}];
-  const recs=[
-    {t:'Not Acceptable',n:'Method redesign required.',r:'—',nn:'—',p:'—'},
-    {t:'Max QC / N=6',n:'Multi+12x with N=6.',r:'Full multi+12x',nn:'6',p:'4.0%'},
-    {t:'Multi-rule / N=4',n:'Multi-rule N=4 adequate.',r:'1-3s/2-2s/R-4s/4-1s',nn:'4',p:'3.0%'},
-    {t:'Multi-rule / N=2',n:'Standard multi-rule sufficient.',r:'1-3s/2-2s/R-4s/4-1s',nn:'2',p:'2.0%'},
-    {t:'1-3s / N=2',n:'Single rule excellent.',r:'1-3s',nn:'2',p:'0.9%'},
-    {t:'1-3s / N=1-2',n:'World class. Reduce if validated.',r:'1-3s',nn:'1-2',p:'<1%'}
+  const bandRec=[
+    {id:'mr-6-12x',t:'Max QC + method redesign'},
+    {id:'mr-6-12x',t:'Max QC / N=6'},
+    {id:'mr-4-8x',t:'Multi+8x / N=4'},
+    {id:'mr-4',t:'Multi-rule / N=4'},
+    {id:'mr-2',t:'Multi-rule / N=2'},
+    {id:'1-3s-2',t:'1-3s / N=2'}
   ];
-  let h='<tr><th>Sigma</th><th>QC</th><th>Rules</th><th>N</th><th>Pfr</th></tr>';
-  ranges.forEach((r,i)=>{h+=`<tr><td><span class="sigma-badge ${r.c}">${r.l}</span></td><td style="text-align:left;font-family:'Plus Jakarta Sans';font-weight:600;font-size:10px">${recs[i].t}</td><td style="font-size:9px">${recs[i].r}</td><td>${recs[i].nn}</td><td>${recs[i].p}</td></tr>`;});
+  const useCustom=S.dbIdx>=0;
+  const sigmas=DB.map(a=>useCustom?sigma(a[4],S.bias,S.cv):sigma(a[4],a[8],a[7]));
+  let h='<tr><th>Sigma</th><th>Analytes</th><th>Recommended QC</th><th>Rules</th><th>N</th><th>Pfr</th></tr>';
+  ranges.forEach((r,i)=>{
+    const cnt=DB.filter((a,ix)=>sigmas[ix]>=r.min&&sigmas[ix]<r.max).length;
+    const rule=QC_RULES.find(x=>x.id===bandRec[i].id);
+    h+=`<tr><td><span class="sigma-badge ${r.c}">${r.l}</span></td><td class="mono">${cnt}</td><td style="text-align:left;font-family:'Plus Jakarta Sans';font-weight:600;font-size:10px">${bandRec[i].t}</td><td style="font-size:9px">${rule.rules.join(', ')}</td><td>${rule.n}</td><td>${(getPfr(rule)*100).toFixed(1)}%</td></tr>`;
+  });
   document.getElementById('matrixTable').innerHTML=h;
+  document.getElementById('matrixMode').textContent=useCustom
+    ?`Live mapping — your CV=${S.cv.toFixed(2)}% / Bias=${(S.bias>=0?'+':'')+S.bias.toFixed(2)}% applied to all ${DB.length} analytes`
+    :`Live mapping — database default CV/Bias for all ${DB.length} analytes (select an analyte in Calculator to model your method)`;
 }
 
 function calcRunSize(){
@@ -1104,23 +1198,30 @@ function calcRunSize(){
   const ar=parseInt(document.getElementById('accRisk').value)/1000;
   document.getElementById('errRateVal').textContent='1/'+document.getElementById('errRate').value;
   document.getElementById('accRiskVal').textContent='1/'+Math.round(1000*ar);
-  const n=calcRS(sig,rid,er,ar);
-  const rule=QC_RULES.find(r=>r.id===rid)||QC_RULES[5];
-  const dse=Math.max(0,sig-1.65),pe=getPower(rule,dse);
-  const c=n>=50?'var(--green)':n>=10?'var(--yellow)':'var(--red)';
-  document.getElementById('runResult').innerHTML=`<div class="rv mono" style="color:${c}">${n>=9999?'∞':n}</div><div class="ru">${n>=9999?'Unlimited':n+' patient samples'}</div><div style="font-size:10px;color:var(--muted);margin-top:4px">P(ed) at ΔSEcrit: ${(pe*100).toFixed(1)}%</div>`;
+  const res=calcRS(sig,rid,er,ar);
+  const el=document.getElementById('runResult');
+  if(!res.feasible){
+    el.innerHTML=`<div class="rv mono" style="color:var(--red);font-size:26px">—</div><div class="ru">No run size meets this risk target</div><div style="font-size:10px;color:var(--muted);margin-top:4px">${res.reason||''}</div>`;
+    return;
+  }
+  const c=res.n>=50?'var(--green)':res.n>=10?'var(--yellow)':'var(--red)';
+  el.innerHTML=`<div class="rv mono" style="color:${c}">${res.n}</div><div class="ru">${res.capped?'≥1000 patient samples (cap)':res.n+' patient samples max'}</div><div style="font-size:10px;color:var(--muted);margin-top:4px">P(ed) at ΔSEcrit: ${(res.pe*100).toFixed(1)}% · E(Nuf)=${res.enuf.toFixed(2)} ≤ ${res.bound.toFixed(2)}</div>`;
 }
 
 function renderRiskTable(){
   const rows=[
-    {s:'< 3',r:'Critical',c:'risk-critical',a:'Stop reporting. Immediate remediation.',f:'Every batch'},
-    {s:'3.0–3.9',r:'High',c:'risk-high',a:'Max QC (Multi+12x/N=6). Short runs.',f:'Every 20 patients'},
-    {s:'4.0–4.9',r:'Moderate',c:'risk-moderate',a:'Multi-rule/N=2-4. Regular review.',f:'Every 50 patients'},
-    {s:'5.0–5.9',r:'Low',c:'risk-low',a:'1-3s/N=2. Standard frequency.',f:'Every 100 patients'},
-    {s:'≥ 6.0',r:'Minimal',c:'risk-low',a:'1-3s/N=1-2. Reduced frequency OK.',f:'Every 200 patients'}
+    {s:'< 3',mid:2.5,id:'mr-6-12x',r:'Critical',c:'risk-critical',a:'Max QC only as safeguard. Method redesign mandatory.'},
+    {s:'3.0–3.9',mid:3.5,id:'mr-4-8x',r:'High',c:'risk-high',a:'Multi+8x / N=4, short runs. Begin improvement.'},
+    {s:'4.0–4.9',mid:4.5,id:'mr-4',r:'Moderate',c:'risk-moderate',a:'Multi-rule / N=4. Standard frequency.'},
+    {s:'5.0–5.9',mid:5.5,id:'mr-2',r:'Low',c:'risk-low',a:'Multi-rule / N=2. Standard frequency.'},
+    {s:'≥ 6.0',mid:6.5,id:'1-3s-2',r:'Minimal',c:'risk-low',a:'1-3s / N=2. Reduced frequency OK.'}
   ];
-  let h='<tr><th>Sigma</th><th>Risk</th><th>Action</th><th>Frequency</th></tr>';
-  rows.forEach(r=>{h+=`<tr><td class="mono">${r.s}</td><td><span class="risk-pill ${r.c}" style="font-size:9px;padding:2px 8px">${r.r}</span></td><td style="text-align:left;font-family:'Plus Jakarta Sans';font-size:9px">${r.a}</td><td style="font-size:9px">${r.f}</td></tr>`;});
+  let h='<tr><th>Sigma</th><th>Risk</th><th>Action</th><th>Max Run Size*</th></tr>';
+  rows.forEach(row=>{
+    const res=calcRS(row.mid,row.id,1/200,1/1000);
+    const f=res.feasible?(res.capped?'1000 (cap)':res.n+' samples'):'QC insufficient';
+    h+=`<tr><td class="mono">${row.s}</td><td><span class="risk-pill ${row.c}" style="font-size:9px;padding:2px 8px">${row.r}</span></td><td style="text-align:left;font-family:'Plus Jakarta Sans';font-size:9px">${row.a}</td><td style="font-size:9px">${f}</td></tr>`;
+  });
   document.getElementById('riskTable').innerHTML=h;
 }
 
@@ -1201,6 +1302,7 @@ function renderDash(){
   document.getElementById('distNote').textContent=useCustom?`Using your method: CV=${S.cv.toFixed(2)}%, Bias=${(S.bias>=0?'+':'')}${S.bias.toFixed(2)}%`:'Using database default CV/Bias values';
 
   // Dept summary
+  document.getElementById('deptMode').textContent=useCustom?`Your method (CV=${S.cv.toFixed(2)}%, Bias=${(S.bias>=0?'+':'')+S.bias.toFixed(2)}%) applied to every analyte — what-if view`:`Database default CV/Bias — select an analyte in Calculator to model your method`;
   document.getElementById('deptSummary').innerHTML=DEPT_ORDER.map(d=>{
     const items=DB.filter(a=>a[1]===d);if(!items.length)return'';
     const ds=items.map(a=>useCustom?sigma(a[4],S.bias,S.cv):sigma(a[4],a[8],a[7]));
@@ -1219,6 +1321,8 @@ function renderDash(){
 
 /* ============ INIT ============ */
 function init(){
+  document.getElementById('analyteCountBadge').textContent=DB.length+' analytes';
+  QC_RULES.forEach(r=>{r.pfr=getPfr(r);});
   populateSelect();
   initDB();
   renderDB();
