@@ -6,7 +6,7 @@ A single-file web application for clinical laboratory Quality Control design bas
 
 ## Features
 
-- **120 analytes** with CLIA 2025 Total Allowable Error (TEa) targets, grouped by category (General Chemistry, Lipids & Cardiac, Thyroid, Hormones, and more)
+- **136 analytes** with CLIA 2025 Total Allowable Error (TEa) targets, grouped by category (General Chemistry, Lipids & Cardiac, Thyroid, Hormones, and more)
 - **Real-time Sigma metric** calculation: σ = (TEa% − |Bias%|) / CV%
 - **NQPI** (Normalized QC Performance Index) with a live quality-zone bar
 - **ΔSEcrit** (Critical Systematic Error) and QC error-detection power table
@@ -27,6 +27,16 @@ A single-file web application for clinical laboratory Quality Control design bas
 ## Run locally
 
 Just open `index.html` in any modern browser. No build step, no dependencies to install (fonts and Font Awesome load from CDN; the app itself is pure HTML/CSS/JS).
+
+## Install as an app (Android / iOS / Desktop)
+
+SigmaQC is a Progressive Web App (PWA). Once the site is open over HTTPS:
+
+- **Android (Chrome):** menu **⋮ → Install app** (or *Add to Home screen*). The icon appears on the home screen and the app opens full-screen, works offline after first load.
+- **iOS (Safari):** Share **⬆ → Add to Home Screen**.
+- **Desktop (Chrome/Edge):** install icon in the address bar.
+
+To package a native **Android APK/AAB** from this PWA (for sideloading or Google Play), use [PWABuilder](https://www.pwabuilder.com) with the live site URL.
 
 ## Deploy
 
