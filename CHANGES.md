@@ -1,5 +1,20 @@
 # SigmaQC — Validation Fixes (Engine v2.1)
 
+## v2.1.1 — local persistence
+
+- All session state (selected analyte, CV%, Bias%, active tab, chart type,
+  database department filter) is now saved to `localStorage` and restored on
+  app start, so settings survive app/browser restarts and PWA relaunches.
+- Writes are debounced (120 ms) and flushed on `pagehide`/`visibilitychange`
+  so backgrounded Android/iOS PWAs never lose the last change.
+- A reset button (circular-arrow icon, top-right of the analyte selector
+  card) clears saved state and returns the app to defaults without a reload.
+- Storage failures (private browsing, quota) are silently ignored — the app
+  keeps working in-memory exactly as before.
+- Deselecting the analyte now correctly clears the selection state (the
+  saved session no longer resurrects a cleared analyte).
+- Service-worker cache bumped to `sigmaqc-v2.1.1`.
+
 This release corrects all defects identified in the independent statistical
 validation. Every displayed value is now computed by a documented,
 reproducible engine — nothing statistical is hardcoded.

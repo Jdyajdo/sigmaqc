@@ -219,7 +219,8 @@ canvas.no-data{opacity:.4}
   <div class="hint"><i class="fa-solid fa-lightbulb"></i> Select an analyte to load CLIA TEa, then adjust your method's CV% and Bias% to see real-time QC design.</div>
 
   <!-- Analyte Selector -->
-  <div class="card card-sm">
+  <div class="card card-sm" style="position:relative">
+    <div onclick="resetState()" title="Reset & clear saved settings" style="position:absolute;top:12px;right:14px;cursor:pointer;color:var(--muted);font-size:13px;user-select:none;z-index:2"><i class="fa-solid fa-rotate-left"></i></div>
     <div class="ig" style="margin:0">
       <label>Select Analyte</label>
       <select id="selAnalyte">
@@ -592,6 +593,47 @@ const S = {
   cv:2, bias:0.5, tea:0
 };
 
+/* ============ LOCAL PERSISTENCE (survives app restarts) ============ */
+const LS_KEY='sigmaqc-state-v1';
+function writeState(){
+  try{
+    localStorage.setItem(LS_KEY,JSON.stringify({
+      v:1, tab:S.tab, chartType:S.chartType, dbDept:S.dbDept,
+      dbIdx:S.dbIdx, cv:S.cv, bias:S.bias
+    }));
+  }catch(e){/* private mode / storage full — app still works in-memory */}
+}
+function loadState(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(!raw)return null;
+    const s=JSON.parse(raw);
+    return (s&&s.v===1)?s:null;
+  }catch(e){return null;}
+}
+let _saveT=null;
+function saveState(){ /* debounce: slider drags fire continuously */
+  clearTimeout(_saveT);
+  _saveT=setTimeout(writeState,120);
+}
+/* flush pending write when the app is backgrounded or closed (PWAs) */
+window.addEventListener('pagehide',()=>{clearTimeout(_saveT);writeState();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(_saveT);writeState();}});
+
+function resetState(){
+  clearState(); S.dbIdx=-1; S.cv=2; S.bias=0.5; S.tea=0; S.dbDept='all'; S.chartType='opspec'; S.tab='calc';
+  document.getElementById('selAnalyte').value='';
+  hideCalc();
+  document.querySelectorAll('#dbChips .chip').forEach(c=>c.classList.toggle('active',c.dataset.d==='all'));
+  document.querySelectorAll('#chartTabs .stab').forEach(x=>x.classList.toggle('active',x.dataset.ct==='opspec'));
+  renderDB(); renderMatrix(); calcRunSize(); renderRiskTable(); renderDash();
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab==='calc'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-calc').classList.add('active');
+  toast('Saved settings cleared');
+}
+function clearState(){ try{localStorage.removeItem(LS_KEY);}catch(e){} }
+
 /* ============ MATH ============ */
 function nCDF(x){
   const a1=.254829592,a2=-.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=.3275911;
@@ -739,6 +781,7 @@ document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>
   if(S.tab==='matrix') { renderMatrix(); calcRunSize(); renderRiskTable(); }
   if(S.tab==='database') renderDB();
   if(S.tab==='dashboard') renderDash();
+  saveState();
 }));
 
 document.querySelectorAll('#chartTabs .stab').forEach(t=>t.addEventListener('click',()=>{
@@ -746,6 +789,7 @@ document.querySelectorAll('#chartTabs .stab').forEach(t=>t.addEventListener('cli
   document.querySelectorAll('#chartTabs .stab').forEach(x=>x.classList.remove('active'));
   t.classList.add('active');
   drawCharts();
+  saveState();
 }));
 
 /* ============ CANVAS HELPER ============ */
@@ -770,7 +814,7 @@ function populateSelect(){
 
 function onAnalyteSelect(){
   const idx=parseInt(document.getElementById('selAnalyte').value);
-  if(isNaN(idx)){hideCalc();return;}
+  if(isNaN(idx)){S.dbIdx=-1;hideCalc();saveState();return;}
   S.dbIdx=idx;
   const a=DB[idx];
   S.tea=a[4];
@@ -799,6 +843,7 @@ function onAnalyteSelect(){
   document.getElementById('biasSlider').min=Math.min(-10,-S.tea);
   document.getElementById('biasSlider').max=Math.min(50,S.tea);
   updateCalc();
+  saveState();
 }
 
 function hideCalc(){
@@ -813,13 +858,13 @@ function setCV(v){ v=parseFloat(v)||0; S.cv=v;
   document.getElementById('cvSlider').value=Math.min(v,parseFloat(document.getElementById('cvSlider').max));
   document.getElementById('cvInput').value=v;
   document.getElementById('cvValDisplay').textContent=v.toFixed(2)+'%';
-  updateCalc();
+  updateCalc(); saveState();
 }
 function setBias(v){ v=parseFloat(v)||0; S.bias=v;
   document.getElementById('biasSlider').value=Math.max(parseFloat(document.getElementById('biasSlider').min),Math.min(v,parseFloat(document.getElementById('biasSlider').max)));
   document.getElementById('biasInput').value=v;
   document.getElementById('biasValDisplay').textContent=(v>=0?'+':'')+v.toFixed(2)+'%';
-  updateCalc();
+  updateCalc(); saveState();
 }
 
 function onCVSlider(v){ setCV(v); }
@@ -1236,7 +1281,7 @@ function initDB(){
   DEPT_ORDER.forEach(d=>{const c=DB.filter(a=>a[1]===d).length;chips+=`<div class="chip" data-d="${d}" onclick="setDBDept('${d}',this)">${DEPTS[d].split(' ')[0]} (${c})</div>`;});
   document.getElementById('dbChips').innerHTML=chips;
 }
-function setDBDept(d,el){S.dbDept=d;document.querySelectorAll('#dbChips .chip').forEach(c=>c.classList.remove('active'));if(el)el.classList.add('active');renderDB();}
+function setDBDept(d,el){S.dbDept=d;document.querySelectorAll('#dbChips .chip').forEach(c=>c.classList.remove('active'));if(el)el.classList.add('active');renderDB();saveState();}
 
 function renderDB(){
   const q=(document.getElementById('dbSearch').value||'').toLowerCase();
@@ -1335,6 +1380,26 @@ function init(){
   calcRunSize();
   renderRiskTable();
   renderDash();
+  /* ---- restore last session (local persistence) ---- */
+  const saved=loadState();
+  if(saved){
+    if(Number.isInteger(saved.dbIdx)&&saved.dbIdx>=0&&saved.dbIdx<DB.length){
+      document.getElementById('selAnalyte').value=saved.dbIdx;
+      onAnalyteSelect();                       /* loads analyte + DB defaults  */
+      if(typeof saved.cv==='number'&&saved.cv>0) setCV(saved.cv);   /* then user's tuning */
+      if(typeof saved.bias==='number') setBias(saved.bias);
+    }
+    if(saved.dbDept&&saved.dbDept!=='all'){
+      const chip=document.querySelector('#dbChips .chip[data-d="'+saved.dbDept+'"]');
+      if(chip){S.dbDept=saved.dbDept;document.querySelectorAll('#dbChips .chip').forEach(c=>c.classList.remove('active'));chip.classList.add('active');renderDB();}
+    }
+    if(saved.chartType&&document.querySelector('#chartTabs .stab[data-ct="'+saved.chartType+'"]')){
+      S.chartType=saved.chartType;
+      document.querySelectorAll('#chartTabs .stab').forEach(x=>x.classList.toggle('active',x.dataset.ct===saved.chartType));
+    }
+    const tb=saved.tab&&document.querySelector('.tab-btn[data-tab="'+saved.tab+'"]');
+    if(tb)tb.click();                          /* activates the page + renders */
+  }
   // Add CSS pulse animation
   const style=document.createElement('style');
   style.textContent='@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}';

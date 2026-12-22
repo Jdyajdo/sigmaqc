@@ -1,5 +1,5 @@
 /* SigmaQC service worker — offline shell + CDN runtime cache */
-const CACHE = 'sigmaqc-v2.1';
+const CACHE = 'sigmaqc-v2.1.1';
 const SHELL = [
   './',
   './index.html',

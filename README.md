@@ -15,6 +15,7 @@ A single-file web application for clinical laboratory Quality Control design bas
 - **Matrix view**: CV% × Bias% grid showing sigma zones for the selected analyte
 - **Database browser**: searchable/filterable analyte table with TEa, units, decision levels
 - **Dashboard**: portfolio overview of sigma levels across all analytes
+- **Settings persist locally** (analyte, CV%, Bias%, tab, chart, filters) — survive app restarts; reset via the arrow icon on the analyte card
 - Works fully offline after first load — no backend, no data leaves the browser
 
 ## Usage
